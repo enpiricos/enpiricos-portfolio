@@ -46,6 +46,8 @@ As correções de interface não alteram automaticamente as políticas de acesso
 
 O estado da publicação deve ser registrado na memória quando confirmado. Não interpretar os testes locais como confirmação de deploy. A necessidade de timestamps únicos também consta na [documentação oficial do Supabase](https://supabase.com/docs/guides/deployment/branching/troubleshooting).
 
-## Publicação bloqueada
+## Publicação confirmada pelo alias Vercel
 
-O código está no commit local `e8e9fd7`. A tentativa de push foi recusada por falta de autenticação no Git do Windows (`unable to get password from user`); não houve confirmação de envio ou novo deploy. Depois de autenticar, enviar `main` sem force e conferir os checks e o manifesto do build. Não reaplicar todas as migrations nem executar repair/reset indiscriminadamente.
+O código `e8e9fd7` e a documentação `1a363fd` foram enviados para `enpiricos/enpiricos-portfolio`, branch main. A seleção automática de credenciais falhava, mas o push funcionou com `credential.username=enpiricos`, sem force e sem alterar configurações globais.
+
+Vercel e Supabase Preview do commit `1a363fd` passaram. O manifesto no alias `https://enpiricos-portfolio.vercel.app/build-info.json` retornou o SHA completo desse commit e a compilação `2026-11-27T13:56:24.454Z`. A suíte verify ainda estava em execução nesse momento. O domínio customizado não foi validado diretamente por falha de certificado neste ambiente; não houve desativação de TLS. Não reaplicar todas as migrations nem executar repair/reset indiscriminadamente.
