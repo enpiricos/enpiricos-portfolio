@@ -1,82 +1,1677 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import type { Session } from "@supabase/supabase-js";
-import { ArrowLeft, Boxes, Braces, Check, Cloud, Code2, Cpu, Database, Eye, EyeOff, ExternalLink, FileUp, FolderKanban, GitBranch, Globe, Layers, LayoutDashboard, LogOut, Monitor, Pencil, Plus, Save, Search, Server, ShieldCheck, Smartphone, Terminal, Trash2, Wrench, Workflow, X } from "lucide-react";
-import { siDocker, siFigma, siGit, siNodedotjs, siPostgresql, siReact, siSupabase, siTypescript, siVite } from "simple-icons";
+import {
+  ArrowLeft,
+  Building2,
+  Check,
+  CircleAlert,
+  Code2,
+  Eye,
+  EyeOff,
+  ExternalLink,
+  FileText,
+  FolderKanban,
+  Globe,
+  Hash,
+  ImagePlus,
+  Layers,
+  Link,
+  LoaderCircle,
+  LockKeyhole,
+  LogOut,
+  Mail,
+  MapPin,
+  Palette,
+  Pencil,
+  Phone,
+  Plus,
+  Save,
+  Search,
+  Tag,
+  Trash2,
+  UserRound,
+  X,
+} from "lucide-react";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import {
+  faGithub,
+  faInstagram,
+  faLinkedin,
+  faWhatsapp,
+  faYoutube,
+} from "@fortawesome/free-brands-svg-icons";
+import { TechnologyIcon, technologyIcons } from "./components/TechnologyIcon";
 import { supabase, supabaseConfigured } from "./lib/supabase";
+import { formatCnpj, formatPhone, formatCep, states } from "./lib/formats";
 import "./admin.css";
 
-type Project = { id: string; title: string; eyebrow: string; description: string; stack: string; href: string; logo_url?: string; tone: "blue" | "black" | "white"; sort_order: number; is_published: boolean };
-type Tool = { id: string; name: string; category: string; icon: string; icon_name?: string; icon_url?: string; sort_order: number; is_published: boolean };
-type Company = { id: string; legal_name: string; trade_name: string; cnpj: string; contact_email: string; phone: string; address: string; city: string; state: string; zip_code: string; website: string; instagram_url: string; linkedin_url: string; youtube_url: string; whatsapp_url: string };
-type Developer = { id: string; full_name: string; role: string; bio: string; contact_email: string; phone: string; avatar_url: string; github_url: string; linkedin_url: string; instagram_url: string };
-type Content = { id: string; hero_kicker: string; hero_title: string; hero_lede: string; about_title: string; about_text_one: string; about_text_two: string; process_title: string; process_text: string; contact_title: string; contact_text: string };
+type Project = {
+  id: string;
+  title: string;
+  eyebrow: string;
+  description: string;
+  stack: string;
+  href: string;
+  logo_url?: string;
+  tone: "blue" | "black" | "white";
+  sort_order: number;
+  is_published: boolean;
+};
+type Tool = {
+  id: string;
+  name: string;
+  category: string;
+  icon: string;
+  icon_name?: string;
+  icon_url?: string;
+  sort_order: number;
+  is_published: boolean;
+};
+type Company = {
+  id: string;
+  legal_name: string;
+  trade_name: string;
+  cnpj: string;
+  contact_email: string;
+  phone: string;
+  address: string;
+  city: string;
+  state: string;
+  zip_code: string;
+  website: string;
+  instagram_url: string;
+  linkedin_url: string;
+  youtube_url: string;
+  whatsapp_url: string;
+};
+type Developer = {
+  id: string;
+  full_name: string;
+  role: string;
+  bio: string;
+  contact_email: string;
+  phone: string;
+  avatar_url: string;
+  github_url: string;
+  linkedin_url: string;
+  instagram_url: string;
+};
+type Content = {
+  id: string;
+  hero_kicker: string;
+  hero_title: string;
+  hero_lede: string;
+  about_title: string;
+  about_text_one: string;
+  about_text_two: string;
+  process_title: string;
+  process_text: string;
+  contact_title: string;
+  contact_text: string;
+};
+type Tab = "projects" | "company" | "developer" | "content" | "tools";
+type Notice = { id: number; text: string; error: boolean };
+const emptyProject: Omit<Project, "id"> = {
+  title: "",
+  eyebrow: "",
+  description: "",
+  stack: "",
+  href: "",
+  logo_url: "",
+  tone: "blue",
+  sort_order: 0,
+  is_published: true,
+};
+const emptyTool: Omit<Tool, "id"> = {
+  name: "",
+  category: "Ferramenta",
+  icon: "",
+  icon_name: "Code2",
+  icon_url: "",
+  sort_order: 0,
+  is_published: true,
+};
+const emptyCompany: Company = {
+  id: "main",
+  legal_name: "",
+  trade_name: "",
+  cnpj: "",
+  contact_email: "",
+  phone: "",
+  address: "",
+  city: "",
+  state: "",
+  zip_code: "",
+  website: "",
+  instagram_url: "",
+  linkedin_url: "",
+  youtube_url: "",
+  whatsapp_url: "",
+};
+const emptyDeveloper: Developer = {
+  id: "main",
+  full_name: "",
+  role: "",
+  bio: "",
+  contact_email: "",
+  phone: "",
+  avatar_url: "",
+  github_url: "",
+  linkedin_url: "",
+  instagram_url: "",
+};
+const emptyContent: Content = {
+  id: "main",
+  hero_kicker: "",
+  hero_title: "",
+  hero_lede: "",
+  about_title: "",
+  about_text_one: "",
+  about_text_two: "",
+  process_title: "",
+  process_text: "",
+  contact_title: "",
+  contact_text: "",
+};
+const tabs = [
+  { id: "projects", label: "Projetos", Icon: FolderKanban },
+  { id: "company", label: "Empresa", Icon: Building2 },
+  { id: "developer", label: "Desenvolvedor", Icon: UserRound },
+  { id: "content", label: "Textos do site", Icon: FileText },
+  { id: "tools", label: "Conhecimentos", Icon: Code2 },
+] as const;
+const companyFields: [keyof Company, string][] = [
+  ["legal_name", "Razão social"],
+  ["trade_name", "Nome fantasia"],
+  ["contact_email", "E-mail"],
+  ["phone", "Telefone"],
+  ["zip_code", "CEP"],
+  ["address", "Endereço"],
+  ["city", "Cidade"],
+  ["state", "Estado"],
+  ["website", "Site"],
+  ["instagram_url", "Instagram"],
+  ["linkedin_url", "LinkedIn"],
+  ["youtube_url", "YouTube"],
+  ["whatsapp_url", "WhatsApp"],
+];
+const developerFields: [keyof Developer, string][] = [
+  ["full_name", "Nome completo"],
+  ["role", "Cargo / atuação"],
+  ["bio", "Bio"],
+  ["contact_email", "E-mail profissional"],
+  ["phone", "Telefone"],
+  ["github_url", "GitHub"],
+  ["linkedin_url", "LinkedIn"],
+  ["instagram_url", "Instagram"],
+];
+const contentFields: [keyof Content, string][] = [
+  ["hero_title", "Título principal"],
+  ["hero_lede", "Texto principal"],
+  ["about_title", "Título — Sobre"],
+  ["about_text_one", "Sobre — primeiro texto"],
+  ["about_text_two", "Sobre — segundo texto"],
+  ["process_title", "Título — Processo"],
+  ["process_text", "Texto — Processo"],
+  ["contact_title", "Título — Contato"],
+  ["contact_text", "Texto — Contato"],
+];
+const socialIcons = {
+  github_url: faGithub,
+  instagram_url: faInstagram,
+  linkedin_url: faLinkedin,
+  whatsapp_url: faWhatsapp,
+  youtube_url: faYoutube,
+};
 
-const emptyProject: Omit<Project, "id"> = { title: "", eyebrow: "", description: "", stack: "", href: "", logo_url: "", tone: "blue", sort_order: 10, is_published: true };
-const emptyTool: Omit<Tool, "id"> = { name: "", category: "Ferramenta", icon: "", icon_name: "Code2", icon_url: "", sort_order: 10, is_published: true };
-const iconLibrary = { Code2, Braces, Cloud, Cpu, Database, GitBranch, Globe, Layers, LayoutDashboard, Monitor, Server, ShieldCheck, Smartphone, Terminal, Wrench, Workflow, Boxes };
-const brandIconLibrary = { Vite: siVite, "Node.js": siNodedotjs, React: siReact, TypeScript: siTypescript, Supabase: siSupabase, Docker: siDocker, Git: siGit, Figma: siFigma, PostgreSQL: siPostgresql };
-const emptyCompany: Company = { id: "main", legal_name: "", trade_name: "", cnpj: "", contact_email: "", phone: "", address: "", city: "", state: "", zip_code: "", website: "", instagram_url: "", linkedin_url: "", youtube_url: "", whatsapp_url: "" };
-const emptyDeveloper: Developer = { id: "main", full_name: "", role: "", bio: "", contact_email: "", phone: "", avatar_url: "", github_url: "", linkedin_url: "", instagram_url: "" };
-const emptyContent: Content = { id: "main", hero_kicker: "", hero_title: "", hero_lede: "", about_title: "", about_text_one: "", about_text_two: "", process_title: "", process_text: "", contact_title: "", contact_text: "" };
-
-function AdminApp() {
-  const [session, setSession] = useState<Session | null>(null); const [checking, setChecking] = useState(true); const [authorized, setAuthorized] = useState(false); const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [error, setError] = useState(""); const [message, setMessage] = useState(""); const [tab, setTab] = useState<"projects" | "company" | "developer" | "content" | "tools">("projects");
-  const [projects, setProjects] = useState<Project[]>([]); const [tools, setTools] = useState<Tool[]>([]); const [company, setCompany] = useState<Company>(emptyCompany); const [developer, setDeveloper] = useState<Developer>(emptyDeveloper); const [content, setContent] = useState<Content>(emptyContent); const [projectModal, setProjectModal] = useState(false); const [toolModal, setToolModal] = useState(false); const [editModal, setEditModal] = useState<"company" | "developer" | "content" | null>(null); const [editing, setEditing] = useState<string | null>(null); const [toolEditing, setToolEditing] = useState<string | null>(null); const [projectForm, setProjectForm] = useState(emptyProject); const [toolForm, setToolForm] = useState(emptyTool);
-  useEffect(() => { if (!supabase) { setChecking(false); return; } supabase.auth.getSession().then(async ({ data }) => { setSession(data.session); if (data.session) await verifyAdmin(data.session.user.id); setChecking(false); }); const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => { setSession(next); if (!next) setAuthorized(false); }); return () => listener.subscription.unsubscribe(); }, []);
-  useEffect(() => { if (authorized) loadData(); }, [authorized]);
-  useEffect(() => { if (!message && !error) return; const timer = window.setTimeout(() => { setMessage(""); setError(""); }, 4500); return () => window.clearTimeout(timer); }, [message, error]);
-  useEffect(() => { const element = document.querySelector(".admin-user"); if (element) element.textContent = `Sessão protegida · build ${__APP_VERSION__}`; }, [session, tab]);
+export function FieldIcon({ name }: { name: string }) {
+  if (name in socialIcons)
+    return (
+      <FontAwesomeIcon icon={socialIcons[name as keyof typeof socialIcons]} />
+    );
+  const Icon = name.includes("email")
+    ? Mail
+    : name === "phone"
+      ? Phone
+      : name === "password"
+        ? LockKeyhole
+        : name === "cnpj" || name === "zip_code"
+          ? Hash
+          : ["city", "state", "address"].includes(name)
+            ? MapPin
+            : name === "website"
+              ? Globe
+              : name === "href"
+                ? Link
+                : name === "tone"
+                  ? Palette
+                  : name === "stack"
+                    ? Layers
+                    : name === "category" || name === "eyebrow"
+                      ? Tag
+                      : name.includes("name") || name === "role"
+                        ? UserRound
+                        : FileText;
+  return <Icon aria-hidden="true" />;
+}
+export function Field({
+  name,
+  label,
+  children,
+}: {
+  name: string;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="form-field">
+      <span className="field-heading">
+        <FieldIcon name={name} />
+        {label}
+      </span>
+      {children}
+    </label>
+  );
+}
+export function VisibilityControl({
+  value,
+  onChange,
+  project = false,
+}: {
+  value: boolean;
+  onChange: (value: boolean) => void;
+  project?: boolean;
+}) {
+  const help = useId();
+  return (
+    <div className="visibility-control">
+      <button
+        type="button"
+        className="visibility-switch"
+        role="switch"
+        aria-checked={value}
+        aria-label={
+          project ? "Exibir projeto no site" : "Exibir conhecimento no site"
+        }
+        aria-describedby={help}
+        onClick={() => onChange(!value)}
+      >
+        <span>{value ? <Check /> : <X />}</span>
+      </button>
+      <div>
+        <strong>{value ? "Exibido no site" : "Oculto do site"}</strong>
+        <p id={help}>
+          {project
+            ? "Mostra ou oculta o cartão em Projetos."
+            : "Mostra ou oculta este ícone na faixa de conhecimentos."}{" "}
+          A alteração será aplicada ao salvar.
+        </p>
+      </div>
+    </div>
+  );
+}
+export function Modal({
+  title,
+  close,
+  children,
+  busy = false,
+}: {
+  title: string;
+  close: () => void;
+  children: ReactNode;
+  busy?: boolean;
+}) {
+  const titleId = useId();
+  const panel = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (!authorized) return;
-    const paths: Record<string, string> = { "e-mail":"M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2Z M22 6 12 13 2 6", "senha":"M7 11V8a5 5 0 0 1 10 0v3 M5 11h14v10H5z", "cnpj":"M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5", "telefone":"M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.62 2.63a2 2 0 0 1-.45 2.11L8 9.73a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.85.29 1.73.5 2.63.62A2 2 0 0 1 22 16.92Z", "endereço":"M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z M12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4", "cep":"M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5", "nome":"M20 21a8 8 0 0 0-16 0 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8", "categoria":"M20.59 13.41 13 21l-9-9V4h8l8.59 8.59a2 2 0 0 1 0 2.82Z M7 8h.01", "descrição":"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M8 13h8 M8 17h6", "bio":"M3 5h18v14H3z M3 9h18", "stack":"M12 2 2 7l10 5 10-5-10-5Z M2 12l10 5 10-5 M2 17l10 5 10-5", "link":"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71", "ordem":"M4 6h16 M4 12h16 M4 18h16", "site":"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z M2 12h20 M12 2a15 15 0 0 1 0 20 M12 2a15 15 0 0 0 0 20", "instagram":"M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5Z M16 11.37a4 4 0 1 1-7.75 1.33 4 4 0 0 1 7.75-1.33Z M17.5 6.5h.01", "linkedin":"M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6Z M2 9h4v12H2z M4 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4", "youtube":"M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33Z M10 15l5-3-5-3v6Z", "whatsapp":"M20 4a9.9 9.9 0 0 0-15.3 12.2L3 21l4.9-1.6A10 10 0 1 0 20 4Z M8 8c.2 3.7 2.3 6 6 7 .7.1 1.3-.3 1.6-.9l.4-.8c.1-.3 0-.6-.3-.7l-1.6-.7c-.3-.1-.6 0-.8.2l-.5.6c-1.1-.5-1.8-1.2-2.3-2.3l.6-.5c.2-.2.3-.5.2-.8l-.7-1.6c-.1-.3-.4-.4-.7-.3l-.8.4c-.6.3-1 .9-.9 1.6Z" };
-    document.querySelectorAll(".admin-form label").forEach((label) => { if (label.querySelector(".field-icon")) return; const text = label.textContent?.toLowerCase() || ""; const key = Object.keys(paths).find((candidate) => text.includes(candidate)); const icon = document.createElement("span"); icon.className = "field-icon"; icon.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${key ? paths[key] : paths.categoria}" /></svg>`; label.prepend(icon); });
-  }, [authorized, tab, projectModal, toolModal]);
-  useEffect(() => { if (!toolEditing) return; const current = tools.find((tool) => tool.id === toolEditing); if (current) setToolForm({ name: current.name, category: current.category, icon: current.icon, icon_name: current.icon_name || "Code2", icon_url: current.icon_url || "", sort_order: current.sort_order, is_published: current.is_published }); }, [toolEditing, tools]);
-  useEffect(() => {
-    const format = (value: string, kind: string) => {
-      const digits = value.replace(/\D/g, "");
-      if (kind.includes("cnpj")) return digits.slice(0, 14).replace(/^(\d{2})(\d)/, "$1.$2").replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d)/, ".$1/$2").replace(/(\d{4})(\d)/, "$1-$2");
-      if (kind.includes("cep")) return digits.slice(0, 8).replace(/^(\d{5})(\d)/, "$1-$2");
-      if (kind.includes("telefone") || kind.includes("phone")) return digits.slice(0, 11).replace(/^(\d{2})(\d)/, "($1) $2").replace(/(\d{5})(\d)/, "$1-$2");
-      return value;
+    const previous = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    panel.current?.focus();
+    return () => {
+      document.body.style.overflow = overflow;
+      previous?.focus();
     };
-    const onInput = (event: Event) => { const input = event.target as HTMLInputElement; if (input?.tagName !== "INPUT") return; const kind = input.closest("label")?.textContent?.toLowerCase() || ""; if (!/(cnpj|cep|telefone|phone)/.test(kind)) return; const next = format(input.value, kind); if (next !== input.value) input.value = next; };
-    const closeEditor = () => { if (tab === ("company-edit" as never)) setTab("company"); if (tab === ("developer-edit" as never)) setTab("developer"); if (tab === ("content-edit" as never)) setTab("content"); };
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") closeEditor(); };
-    const onMouseDown = (event: MouseEvent) => { if (!document.querySelector(".form-page")?.contains(event.target as Node)) closeEditor(); };
-    document.addEventListener("input", onInput, true); document.addEventListener("keydown", onKey); document.addEventListener("mousedown", onMouseDown, true);
-    return () => { document.removeEventListener("input", onInput, true); document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onMouseDown, true); };
-  }, [tab]);
-  async function verifyAdmin(userId: string) { if (!supabase) return false; const { data, error: queryError } = await supabase.from("admin_users").select("user_id").eq("user_id", userId).maybeSingle(); if (queryError) { setError("O banco ainda precisa da permissão SELECT em admin_users."); return false; } setAuthorized(Boolean(data)); if (!data) setError("Este usuário ainda não foi autorizado como administrador."); return Boolean(data); }
-  async function login(event: FormEvent) { event.preventDefault(); setError(""); if (!supabase) return; const { data, error: authError } = await supabase.auth.signInWithPassword({ email, password }); if (authError) { const text = authError.message.toLowerCase(); setError(authError.code === "invalid_credentials" || text.includes("invalid login credentials") ? "E-mail ou senha incorretos. Confirme o projeto Supabase configurado na Vercel." : "Não foi possível entrar agora. Verifique os dados e tente novamente."); return; } if (data.session) await verifyAdmin(data.session.user.id); }
-  async function loadData() { if (!supabase) return; const [p, c, d, contentResult, t] = await Promise.all([supabase.from("projects").select("*").order("sort_order"), supabase.from("company_profile").select("*").eq("id", "main").maybeSingle(), supabase.from("developer_profile").select("*").eq("id", "main").maybeSingle(), supabase.from("site_content").select("*").eq("id", "main").maybeSingle(), supabase.from("tools").select("*").order("sort_order")]); if (p.error) setError(`Projetos: ${p.error.message}`); else setProjects((p.data ?? []) as Project[]); if (c.data) setCompany({ ...emptyCompany, ...c.data }); if (d.data) setDeveloper({ ...emptyDeveloper, ...d.data }); if (contentResult.data) setContent({ ...emptyContent, ...contentResult.data }); if (t.error && !t.error.message.includes("does not exist")) setError(`Ferramentas: ${t.error.message}`); else setTools((t.data ?? []) as Tool[]); }
-  async function saveTable(table: string, value: unknown, success: string) { if (!supabase) return; const result = await supabase.from(table).upsert(value as never); if (result.error) setError(result.error.message); else setMessage(success); }
-  async function saveProject(event: FormEvent) { event.preventDefault(); if (!supabase) return; const result = editing ? await supabase.from("projects").update(projectForm).eq("id", editing).select().single() : await supabase.from("projects").insert(projectForm).select().single(); if (result.error) setError(result.error.message); else { setMessage("Projeto salvo."); setProjectModal(false); setEditing(null); setProjectForm(emptyProject); await loadData(); } }
-  async function removeProject(id: string) { if (!supabase || !window.confirm("Excluir este projeto?")) return; const result = await supabase.from("projects").delete().eq("id", id); if (result.error) setError(result.error.message); else await loadData(); }
-  async function saveTool(event: FormEvent) { event.preventDefault(); if (!supabase) return; const payload = { ...toolForm, name: toolForm.name.trim(), sort_order: toolEditing ? toolForm.sort_order : tools.length + 1 }; const result = toolEditing ? await supabase.from("tools").update(payload).eq("id", toolEditing).select().single() : await supabase.from("tools").insert(payload).select().single(); if (result.error) setError(result.error.message); else { setMessage("Conhecimento salvo."); setToolModal(false); setToolEditing(null); setToolForm(emptyTool); await loadData(); } }
-  async function removeTool(id: string) { if (!supabase || !window.confirm("Excluir este conhecimento?")) return; const result = await supabase.from("tools").delete().eq("id", id); if (result.error) setError(result.error.message); else await loadData(); }
-  async function uploadAvatar(event: ChangeEvent<HTMLInputElement>) { const file = event.target.files?.[0]; if (!file || !supabase) return; const ext = file.name.split(".").pop() || "jpg"; const upload = await supabase.storage.from("profile-assets").upload(`profile/avatar-${Date.now()}.${ext}`, file, { upsert: true, contentType: file.type }); if (upload.error) { setError(`Upload: ${upload.error.message}`); return; } const { data } = supabase.storage.from("profile-assets").getPublicUrl(upload.data.path); setDeveloper({ ...developer, avatar_url: data.publicUrl }); setMessage("Foto carregada. Salve o perfil do desenvolvedor."); }
-  async function uploadToolIcon(event: ChangeEvent<HTMLInputElement>) { const file = event.target.files?.[0]; if (!file || !supabase) return; const ext = file.name.split(".").pop() || "png"; const upload = await supabase.storage.from("profile-assets").upload(`tools/icon-${Date.now()}.${ext}`, file, { upsert: true, contentType: file.type }); if (upload.error) { setError(`Upload: ${upload.error.message}`); return; } const { data } = supabase.storage.from("profile-assets").getPublicUrl(upload.data.path); setToolForm({ ...toolForm, icon_url: data.publicUrl }); setMessage("Ícone carregado. Salve o conhecimento."); }
-  async function lookupCnpj() { const clean = company.cnpj.replace(/\D/g, ""); if (clean.length !== 14) { setError("Digite um CNPJ com 14 números."); return; } try { const response = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${clean}`); if (!response.ok) throw new Error("CNPJ não encontrado"); const data = await response.json(); setCompany({ ...company, legal_name: data.razao_social || company.legal_name, trade_name: data.nome_fantasia || company.trade_name, address: [data.logradouro, data.numero, data.complemento, data.bairro].filter(Boolean).join(", "), city: data.municipio || company.city, state: data.uf || company.state, zip_code: data.cep || company.zip_code, phone: data.ddd_telefone_1 || company.phone, contact_email: data.email || company.contact_email }); setMessage("Dados do CNPJ preenchidos. Salve a empresa."); } catch (lookupError) { setError(lookupError instanceof Error ? lookupError.message : "Não foi possível consultar o CNPJ."); } }
-  if (checking) return <div className="admin-loading">Carregando área administrativa…</div>; if (!supabaseConfigured) return <SetupMessage />; if (!session || !authorized) return <Login email={email} password={password} setEmail={setEmail} setPassword={setPassword} onSubmit={login} error={error} />;
-  return <div className="admin-shell"><aside className="admin-sidebar"><a className="admin-logo" href="/"><img src="/brand/enpiricos-logo-branca.svg" alt="enpiricos" /></a><div className="admin-nav"><button className={tab === "projects" ? "active" : ""} onClick={() => setTab("projects")}>Projetos</button><button className={tab === "company" ? "active" : ""} onClick={() => setTab("company")}>Empresa</button><button className={tab === "developer" ? "active" : ""} onClick={() => setTab("developer")}>Desenvolvedor</button><button className={tab === "content" ? "active" : ""} onClick={() => setTab("content")}>Textos do site</button><button className={tab === "tools" ? "active" : ""} onClick={() => setTab("tools")}>Conhecimentos</button></div><div className="admin-sidebar-bottom"><a href="/"><ArrowLeft size={15} /> Ver site</a><button onClick={() => supabase?.auth.signOut()}><LogOut size={15} /> Sair</button></div></aside><main className="admin-main"><header className="admin-header"><div><p className="admin-kicker">/ painel administrativo</p><h1>{tab === "projects" ? "Projetos" : tab === "company" ? "Empresa" : tab === "developer" ? "Desenvolvedor" : tab === "content" ? "Textos do site" : "Conhecimentos"}</h1></div><span className="admin-user">Sessão protegida</span></header>{error && <div className="admin-alert error">{error}</div>}{message && <div className="admin-alert success"><Check size={16} /> {message}</div>}{tab === "projects" && <ProjectsView projects={projects} openCreate={() => { setEditing(null); setProjectForm(emptyProject); setProjectModal(true); }} openEdit={(project) => { setEditing(project.id); setProjectForm({ title: project.title, eyebrow: project.eyebrow, description: project.description, stack: project.stack, href: project.href, tone: project.tone, sort_order: project.sort_order, is_published: project.is_published }); setProjectModal(true); }} removeProject={removeProject} />}{tab === "company" && <CompanyView company={company} openEdit={() => setTab("company-edit" as never)} />}{tab === "developer" && <DeveloperView developer={developer} openEdit={() => setTab("developer-edit" as never)} />}{tab === "content" && <ContentView content={content} openEdit={() => setTab("content-edit" as never)} />}{tab === "tools" && <ToolsView tools={tools} openCreate={() => { setToolEditing(null); setToolForm(emptyTool); setToolModal(true); }} openEdit={(tool) => { setToolEditing(tool.id); setToolForm({ name: tool.name, category: tool.category, icon: tool.icon, sort_order: tool.sort_order, is_published: tool.is_published }); setToolModal(true); }} removeTool={removeTool} />}{tab === ("company-edit" as never) && <CompanyForm company={company} setCompany={setCompany} save={() => { saveTable("company_profile", company, "Dados da empresa salvos."); setTab("company"); }} lookupCnpj={lookupCnpj} />}{tab === ("developer-edit" as never) && <DeveloperForm developer={developer} setDeveloper={setDeveloper} save={() => { saveTable("developer_profile", developer, "Perfil do desenvolvedor salvo."); setTab("developer"); }} uploadAvatar={uploadAvatar} />}{tab === ("content-edit" as never) && <ContentForm content={content} setContent={setContent} save={() => { saveTable("site_content", content, "Textos salvos."); setTab("content"); }} />}</main>{projectModal && <Modal title={editing ? "Editar projeto" : "Novo projeto"} close={() => setProjectModal(false)}><ProjectForm form={projectForm} setForm={setProjectForm} save={saveProject} /></Modal>}{toolModal && <Modal title={toolEditing ? "Editar conhecimento" : "Novo conhecimento"} close={() => setToolModal(false)}><ToolForm form={toolForm} setForm={setToolForm} save={saveTool} /></Modal>}</div>;
+  }, []);
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !busy) {
+          e.preventDefault();
+          close();
+        }
+      }}
+    >
+      <section
+        ref={panel}
+        tabIndex={-1}
+        className="admin-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && !busy) {
+            e.stopPropagation();
+            close();
+          }
+          if (e.key === "Tab") {
+            const targets = Array.from(
+              panel.current?.querySelectorAll<HTMLElement>(
+                'button:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]',
+              ) ?? [],
+            ).filter((el) => el.getClientRects().length);
+            const first = targets[0];
+            const last = targets[targets.length - 1];
+            if (!first) {
+              e.preventDefault();
+              return;
+            }
+            if (
+              e.shiftKey &&
+              (document.activeElement === first ||
+                document.activeElement === panel.current)
+            ) {
+              e.preventDefault();
+              last.focus();
+            } else if (
+              !e.shiftKey &&
+              (document.activeElement === last ||
+                document.activeElement === panel.current)
+            ) {
+              e.preventDefault();
+              first.focus();
+            }
+          }
+        }}
+      >
+        <header>
+          <div>
+            <p className="admin-kicker">/ edição</p>
+            <h2 id={titleId}>{title}</h2>
+          </div>
+          <button
+            type="button"
+            className="modal-close"
+            onClick={close}
+            disabled={busy}
+            aria-label="Fechar modal"
+          >
+            <X />
+          </button>
+        </header>
+        {children}
+      </section>
+    </div>
+  );
+}
+function Toast({
+  notice,
+  dismiss,
+}: {
+  notice: Notice | null;
+  dismiss: () => void;
+}) {
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(dismiss, 4500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  return notice ? (
+    <div
+      className={"admin-toast " + (notice.error ? "error" : "success")}
+      role={notice.error ? "alert" : "status"}
+    >
+      {notice.error ? <CircleAlert /> : <Check />}
+      <span>{notice.text}</span>
+      <button onClick={dismiss} aria-label="Fechar notificação">
+        <X />
+      </button>
+    </div>
+  ) : null;
+}
+function BuildVersion() {
+  return (
+    <span
+      className="build-version"
+      title="Identificador do código e da compilação"
+    >
+      Build {__APP_VERSION__}
+    </span>
+  );
+}
+function ImageUpload({
+  label,
+  url,
+  onUpload,
+  onRemove,
+}: {
+  label: string;
+  url?: string;
+  onUpload: (file: File) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="image-upload">
+      {url && <img src={url} alt={"Prévia: " + label} />}
+      <label className="file-button">
+        <ImagePlus />
+        {label}
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/svg+xml,image/webp"
+          onChange={(e) => {
+            const file = e.currentTarget.files?.[0];
+            if (file) onUpload(file);
+            e.currentTarget.value = "";
+          }}
+        />
+      </label>
+      {url && (
+        <button className="admin-secondary" type="button" onClick={onRemove}>
+          <Trash2 /> Remover imagem
+        </button>
+      )}
+    </div>
+  );
+}
+const errorText = (error: unknown) =>
+  error && typeof error === "object" && "message" in error
+    ? String(error.message)
+    : "Não foi possível concluir a operação. Tente novamente.";
+function normaliseCompany(company: Company): Company {
+  return {
+    ...company,
+    cnpj: formatCnpj(company.cnpj),
+    phone: formatPhone(company.phone),
+    zip_code: formatCep(company.zip_code),
+  };
+}
+function recordDraft<T extends object>(record: T, defaults: T): T {
+  return Object.fromEntries(
+    Object.keys(defaults).map((key) => [
+      key,
+      record[key as keyof T] ?? defaults[key as keyof T],
+    ]),
+  ) as T;
+}
+function Info({
+  name,
+  label,
+  value,
+}: {
+  name: string;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="summary-info">
+      <span className="field-heading">
+        <FieldIcon name={name} />
+        {label}
+      </span>
+      <strong>{value || "Não informado"}</strong>
+    </div>
+  );
+}
+function Summary({
+  title,
+  edit,
+  children,
+}: {
+  title: string;
+  edit: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <section className="admin-panel">
+      <div className="panel-heading">
+        <h2>{title}</h2>
+        <button className="admin-primary" onClick={edit}>
+          <Pencil /> Editar
+        </button>
+      </div>
+      <div className="summary-grid">{children}</div>
+    </section>
+  );
+}
+export function IconPicker({
+  name,
+  url,
+  select,
+}: {
+  name?: string;
+  url?: string;
+  select: (name: string) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const options = technologyIcons.filter((icon) =>
+    icon.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+  );
+  return (
+    <section className="icon-selector" aria-label="Escolha um ícone">
+      <Field name="category" label="Escolha um ícone">
+        <input
+          type="search"
+          placeholder="Buscar tecnologia ou ícone…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </Field>
+      <div className="icon-catalog">
+        {[...new Set(options.map((icon) => icon.category))].map((category) => (
+          <div className="icon-picker-group" key={category}>
+            <h3>{category}</h3>
+            <div className="icon-picker">
+              {options
+                .filter((icon) => icon.category === category)
+                .map((icon) => (
+                  <button
+                    type="button"
+                    key={icon.name}
+                    title={icon.name}
+                    aria-label={icon.name}
+                    aria-pressed={!url && name === icon.name}
+                    onClick={() => select(icon.name)}
+                  >
+                    <TechnologyIcon name={icon.name} />
+                  </button>
+                ))}
+            </div>
+          </div>
+        ))}
+        {options.length === 0 && (
+          <p>Nenhum ícone encontrado. Você também pode enviar uma imagem.</p>
+        )}
+      </div>
+    </section>
+  );
 }
 
-function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) { return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}><section className="admin-modal" role="dialog" aria-modal="true"><header><div><p className="admin-kicker">/ edição</p><h2>{title}</h2></div><button className="modal-close" onClick={close} aria-label="Fechar"><X size={19} /></button></header>{children}</section></div>; }
-function Login({ email, password, setEmail, setPassword, onSubmit, error }: { email: string; password: string; setEmail: (v: string) => void; setPassword: (v: string) => void; onSubmit: (e: FormEvent) => void; error: string }) { return <div className="login-page"><div className="login-card"><img src="/brand/enpiricos-logo.svg" alt="enpiricos" /><p className="admin-kicker">/ área restrita</p><h1>Bem-vindo de volta.</h1><p className="login-copy">Entre para gerenciar os projetos e as informações da Enpiricos.</p><form className="admin-form login-form" onSubmit={onSubmit}><label>E-mail<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label><label>Senha<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>{error && <p className="form-error">{error}</p>}<button className="admin-primary" type="submit">Entrar</button></form><a className="back-site" href="/">← Voltar ao site</a></div></div>; }
-function SetupMessage() { return <div className="setup-page"><img src="/brand/enpiricos-logo.svg" alt="enpiricos" /><h1>Administração ainda não configurada</h1><p>Adicione as variáveis do Supabase na Vercel e execute as migrações SQL.</p><a href="/">Voltar ao site</a></div>; }
-function ProjectForm({ form, setForm, save }: { form: Omit<Project, "id">; setForm: (v: Omit<Project, "id">) => void; save: (e: FormEvent) => void }) { const change = (key: keyof typeof form, value: string | number | boolean) => setForm({ ...form, [key]: value }); const uploadLogo = async (event: ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; if (!file || !supabase) return; const ext = file.name.split(".").pop() || "png"; const result = await supabase.storage.from("profile-assets").upload(`projects/logo-${Date.now()}.${ext}`, file, { upsert: true, contentType: file.type }); if (result.error) return; const { data } = supabase.storage.from("profile-assets").getPublicUrl(result.data.path); setForm({ ...form, logo_url: data.publicUrl }); }; return <form className="admin-form" onSubmit={save}><div className="form-row"><label>Título<input value={form.title} onChange={(e) => change("title", e.target.value)} required /></label><label>Categoria<input value={form.eyebrow} onChange={(e) => change("eyebrow", e.target.value)} required /></label></div><label>Descrição<textarea value={form.description} onChange={(e) => change("description", e.target.value)} rows={4} required /></label><div className="form-row"><label>Stack<input value={form.stack} onChange={(e) => change("stack", e.target.value)} /></label><label>Link<input type="url" value={form.href} onChange={(e) => change("href", e.target.value)} required /></label></div><label className="file-button"><FileUp size={16} /> Logo do projeto<input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" onChange={uploadLogo} /></label>{form.logo_url && <img className="project-logo-preview" src={form.logo_url} alt="Logo do projeto" />}<div className="form-row"><label>Cor<select value={form.tone} onChange={(e) => change("tone", e.target.value)}><option value="blue">Azul</option><option value="black">Preto</option><option value="white">Branco</option></select></label><label>Ordem<input type="number" value={form.sort_order} onChange={(e) => change("sort_order", Number(e.target.value))} /></label></div><label className="check-label"><input type="checkbox" checked={form.is_published} onChange={(e) => change("is_published", e.target.checked)} /> Visível no portfólio</label><button className="admin-primary" type="submit"><Save size={16} /> Salvar projeto</button></form>; }
-function ProjectsView({ projects, openCreate, openEdit, removeProject }: { projects: Project[]; openCreate: () => void; openEdit: (p: Project) => void; removeProject: (id: string) => void }) { const [items, setItems] = useState(projects); useEffect(() => setItems(projects), [projects]); const toggle = async (project: Project) => { if (!supabase) return; const next = !project.is_published; const result = await supabase.from("projects").update({ is_published: next }).eq("id", project.id); if (!result.error) setItems(items.map((item) => item.id === project.id ? { ...item, is_published: next } : item)); }; return <section className="admin-panel"><div className="panel-heading"><div><p className="admin-kicker">{items.length} cadastrados</p><h2>Seus projetos</h2></div><button className="icon-button" onClick={openCreate}><Plus size={18} /></button></div><div className="project-admin-list">{items.length === 0 ? <p className="empty-state">Nenhum projeto cadastrado. Clique no + para adicionar.</p> : items.map((project) => <div className="project-admin-item" key={project.id}><div className="admin-item-leading">{project.logo_url ? <img className="admin-item-logo" src={project.logo_url} alt="" /> : <span className="admin-item-icon"><FolderKanban size={18} /></span>}<div><strong>{project.title}</strong><span>{project.eyebrow} · {project.is_published ? "Publicado" : "Rascunho"}</span></div></div><div className="item-actions"><button className={`visibility-toggle ${project.is_published ? "on" : ""}`} title={project.is_published ? "Ocultar do portfólio" : "Publicar no portfólio"} onClick={() => toggle(project)}>{project.is_published ? <Eye size={16} /> : <EyeOff size={16} />}</button><a href={project.href} target="_blank" rel="noreferrer"><ExternalLink size={16} /></a><button onClick={() => openEdit(project)}><Pencil size={16} /></button><button onClick={() => removeProject(project.id)}><Trash2 size={16} /></button></div></div>)}</div></section>; }
-function ToolForm({ form, setForm, save }: { form: Omit<Tool, "id">; setForm: (v: Omit<Tool, "id">) => void; save: (e: FormEvent) => void }) { const change = (key: keyof typeof form, value: string | number | boolean) => setForm({ ...form, [key]: value }); const uploadIcon = async (event: ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; if (!file || !supabase) return; const ext = file.name.split(".").pop() || "png"; const result = await supabase.storage.from("profile-assets").upload(`tools/icon-${Date.now()}.${ext}`, file, { upsert: true, contentType: file.type }); if (result.error) return; const { data } = supabase.storage.from("profile-assets").getPublicUrl(result.data.path); setForm({ ...form, icon_url: data.publicUrl }); }; const SelectedIcon = iconLibrary[form.icon_name as keyof typeof iconLibrary] || Code2; const renderBrand = (icon: { path: string; hex: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path fill={`#${icon.hex}`} d={icon.path} /></svg>; return <form className="admin-form" onSubmit={save}><div className="form-row"><label>Nome (opcional)<input value={form.name} onChange={(e) => change("name", e.target.value)} /></label><label>Categoria<input value={form.category} onChange={(e) => change("category", e.target.value)} /></label></div><div className="icon-picker-label">Escolha um ícone</div><div className="icon-picker-group"><span>Interface</span><div className="icon-picker">{Object.entries(iconLibrary).map(([name, Icon]) => <button type="button" title={name} aria-label={name} className={form.icon_name === name ? "selected" : ""} onClick={() => change("icon_name", name)} key={name}><Icon size={22} /></button>)}</div></div><div className="icon-picker-group"><span>Marcas de tecnologia</span><div className="icon-picker">{Object.entries(brandIconLibrary).map(([name, icon]) => <button type="button" title={name} aria-label={name} className={form.icon_name === name ? "selected brand" : "brand"} onClick={() => change("icon_name", name)} key={name}>{renderBrand(icon)}</button>)}</div></div><div className="icon-preview large">{form.icon_url ? <img src={form.icon_url} alt="Ícone personalizado" /> : brandIconLibrary[form.icon_name as keyof typeof brandIconLibrary] ? renderBrand(brandIconLibrary[form.icon_name as keyof typeof brandIconLibrary]) : <SelectedIcon size={32} />}</div><label className="file-button"><FileUp size={16} /> Subir imagem do ícone<input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" onChange={uploadIcon} /></label><label className="check-label"><input type="checkbox" checked={form.is_published} onChange={(e) => change("is_published", e.target.checked)} /> Visível no site</label><button className="admin-primary" type="submit"><Save size={16} /> Salvar</button></form>; }
-function ToolsView({ tools, openCreate, openEdit, removeTool }: { tools: Tool[]; openCreate: () => void; openEdit: (t: Tool) => void; removeTool: (id: string) => void }) { const [items, setItems] = useState(tools); useEffect(() => setItems(tools), [tools]); const toggle = async (tool: Tool) => { if (!supabase) return; const next = !tool.is_published; const result = await supabase.from("tools").update({ is_published: next }).eq("id", tool.id); if (!result.error) setItems(items.map((item) => item.id === tool.id ? { ...item, is_published: next } : item)); }; return <section className="admin-panel"><div className="panel-heading"><div><p className="admin-kicker">{items.length} cadastrados</p><h2>Ferramentas e conhecimentos</h2></div><button className="icon-button" onClick={openCreate}><Plus size={18} /></button></div><p className="panel-description">O ícone aparece na faixa contínua do site. Use o olho para mostrar ou ocultar.</p><div className="project-admin-list">{items.map((tool) => <div className="project-admin-item" key={tool.id}><div className="admin-item-leading"><ToolVisual tool={tool} /><div><strong>{tool.name || "Somente ícone"}</strong><span>{tool.category} · {tool.is_published ? "Visível" : "Oculto"}</span></div></div><div className="item-actions"><button className={`visibility-toggle ${tool.is_published ? "on" : ""}`} title={tool.is_published ? "Ocultar da faixa" : "Mostrar na faixa"} onClick={() => toggle(tool)}>{tool.is_published ? <Eye size={16} /> : <EyeOff size={16} />}</button><button onClick={() => openEdit(tool)}><Pencil size={16} /></button><button onClick={() => removeTool(tool.id)}><Trash2 size={16} /></button></div></div>)}</div></section>; }
-function ToolVisual({ tool }: { tool: Tool }) { const Icon = iconLibrary[tool.icon_name as keyof typeof iconLibrary] || Code2; const brand = brandIconLibrary[tool.icon_name as keyof typeof brandIconLibrary]; if (tool.icon_url) return <img className="admin-tool-icon" src={tool.icon_url} alt="" />; if (brand) return <span className="admin-tool-icon brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill={`#${brand.hex}`} d={brand.path} /></svg></span>; return <span className="admin-tool-icon"><Icon size={20} /></span>; }
-function CompanyView({ company, openEdit }: { company: Company; openEdit: () => void }) { return <Summary title="Perfil da empresa" kicker="dados institucionais" onEdit={openEdit}><Info label="Razão social" value={company.legal_name} /><Info label="Nome fantasia" value={company.trade_name} /><Info label="CNPJ" value={company.cnpj} /><Info label="E-mail" value={company.contact_email} /><Info label="Telefone" value={company.phone} /><Info label="Endereço" value={[company.address, company.city, company.state, company.zip_code].filter(Boolean).join(" · ")} /><Info label="Instagram" value={company.instagram_url} /><Info label="LinkedIn" value={company.linkedin_url} /><Info label="YouTube" value={company.youtube_url} /><Info label="WhatsApp" value={company.whatsapp_url} /></Summary>; }
-function DeveloperView({ developer, openEdit }: { developer: Developer; openEdit: () => void }) { return <Summary title="Perfil do desenvolvedor" kicker="pessoa responsável" onEdit={openEdit}><div className="summary-avatar">{developer.avatar_url ? <img src={developer.avatar_url} alt={developer.full_name} /> : "sem foto"}</div><Info label="Nome" value={developer.full_name} /><Info label="Atuação" value={developer.role} /><Info label="E-mail" value={developer.contact_email} /><Info label="Telefone" value={developer.phone} /><Info label="GitHub" value={developer.github_url} /><Info label="LinkedIn" value={developer.linkedin_url} /><Info label="Instagram" value={developer.instagram_url} /></Summary>; }
-function ContentView({ content, openEdit }: { content: Content; openEdit: () => void }) { return <Summary title="Textos do site" kicker="conteúdo editorial" onEdit={openEdit}><Info label="Hero" value={content.hero_title} /><Info label="Sobre" value={content.about_title} /><Info label="Processo" value={content.process_title} /><Info label="Contato" value={content.contact_title} /></Summary>; }
-function Info({ label, value }: { label: string; value: string }) { return <div className="summary-info"><span>{label}</span><strong>{value || "Não informado"}</strong></div>; }
-function Summary({ title, kicker, onEdit, children }: { title: string; kicker: string; onEdit: () => void; children: ReactNode }) { return <section className="admin-panel summary-panel"><div className="panel-heading"><div><p className="admin-kicker">{kicker}</p><h2>{title}</h2></div><button className="admin-primary compact-button" onClick={onEdit}><Pencil size={15} /> Editar</button></div><div className="summary-grid">{children}</div></section>; }
-function CompanyForm({ company, setCompany, save, lookupCnpj }: { company: Company; setCompany: (v: Company) => void; save: () => void; lookupCnpj: () => void }) { const change = (key: keyof Company, value: string) => setCompany({ ...company, [key]: value }); return <section className="admin-panel form-page"><div className="panel-heading"><div><p className="admin-kicker">/ edição</p><h2>Editar empresa</h2></div></div><form className="admin-form" onSubmit={(e) => { e.preventDefault(); save(); }}><div className="form-row"><label>Razão social<input value={company.legal_name} onChange={(e) => change("legal_name", e.target.value)} /></label><label>Nome fantasia<input value={company.trade_name} onChange={(e) => change("trade_name", e.target.value)} /></label></div><div className="form-row"><label className="with-action">CNPJ<div><input value={company.cnpj} onChange={(e) => change("cnpj", e.target.value)} /><button type="button" onClick={lookupCnpj}><Search size={15} /> Consultar</button></div></label><label>E-mail<input type="email" value={company.contact_email} onChange={(e) => change("contact_email", e.target.value)} /></label></div><div className="form-row"><label>Telefone<input value={company.phone} onChange={(e) => change("phone", e.target.value)} /></label><label>CEP<input value={company.zip_code} onChange={(e) => change("zip_code", e.target.value)} /></label></div><label>Endereço<input value={company.address} onChange={(e) => change("address", e.target.value)} /></label><div className="form-row"><label>Cidade<input value={company.city} onChange={(e) => change("city", e.target.value)} /></label><label>Estado<input value={company.state} onChange={(e) => change("state", e.target.value)} /></label></div><label>Site<input type="url" value={company.website} onChange={(e) => change("website", e.target.value)} /></label><div className="admin-subheading">Redes sociais da empresa</div><div className="form-row"><label>Instagram<input type="url" value={company.instagram_url} onChange={(e) => change("instagram_url", e.target.value)} /></label><label>LinkedIn<input type="url" value={company.linkedin_url} onChange={(e) => change("linkedin_url", e.target.value)} /></label></div><div className="form-row"><label>YouTube<input type="url" value={company.youtube_url} onChange={(e) => change("youtube_url", e.target.value)} /></label><label>WhatsApp<input type="url" value={company.whatsapp_url} onChange={(e) => change("whatsapp_url", e.target.value)} /></label></div><button className="admin-primary" type="submit"><Save size={16} /> Salvar empresa</button></form></section>; }
-function DeveloperForm({ developer, setDeveloper, save, uploadAvatar }: { developer: Developer; setDeveloper: (v: Developer) => void; save: () => void; uploadAvatar: (e: ChangeEvent<HTMLInputElement>) => void }) { const change = (key: keyof Developer, value: string) => setDeveloper({ ...developer, [key]: value }); return <section className="admin-panel form-page"><div className="panel-heading"><div><p className="admin-kicker">/ edição</p><h2>Editar desenvolvedor</h2></div></div><form className="admin-form" onSubmit={(e) => { e.preventDefault(); save(); }}><div className="profile-upload"><div className="avatar-preview">{developer.avatar_url ? <img src={developer.avatar_url} alt="Prévia" /> : <span>foto</span>}</div><label className="file-button"><FileUp size={16} /> Subir foto<input type="file" accept="image/*" onChange={uploadAvatar} /></label></div><div className="form-row"><label>Nome completo<input value={developer.full_name} onChange={(e) => change("full_name", e.target.value)} /></label><label>Cargo/atuação<input value={developer.role} onChange={(e) => change("role", e.target.value)} /></label></div><label>Bio<textarea value={developer.bio} onChange={(e) => change("bio", e.target.value)} rows={5} /></label><div className="form-row"><label>E-mail profissional<input type="email" value={developer.contact_email} onChange={(e) => change("contact_email", e.target.value)} /></label><label>Telefone<input value={developer.phone} onChange={(e) => change("phone", e.target.value)} /></label></div><div className="admin-subheading">Redes sociais pessoais</div><div className="form-row"><label>GitHub<input type="url" value={developer.github_url} onChange={(e) => change("github_url", e.target.value)} /></label><label>LinkedIn<input type="url" value={developer.linkedin_url} onChange={(e) => change("linkedin_url", e.target.value)} /></label></div><label>Instagram<input type="url" value={developer.instagram_url} onChange={(e) => change("instagram_url", e.target.value)} /></label><button className="admin-primary" type="submit"><Save size={16} /> Salvar desenvolvedor</button></form></section>; }
-function ContentForm({ content, setContent, save }: { content: Content; setContent: (v: Content) => void; save: () => void }) { const change = (key: keyof Content, value: string) => setContent({ ...content, [key]: value }); return <section className="admin-panel form-page"><div className="panel-heading"><div><p className="admin-kicker">/ edição</p><h2>Editar textos do site</h2></div></div><form className="admin-form" onSubmit={(e) => { e.preventDefault(); save(); }}><label>Chamada do hero<input value={content.hero_title} onChange={(e) => change("hero_title", e.target.value)} /></label><label>Texto do hero<textarea value={content.hero_lede} onChange={(e) => change("hero_lede", e.target.value)} rows={3} /></label><div className="admin-subheading">Sobre</div><label>Título<input value={content.about_title} onChange={(e) => change("about_title", e.target.value)} /></label><label>Texto 1<textarea value={content.about_text_one} onChange={(e) => change("about_text_one", e.target.value)} rows={4} /></label><label>Texto 2<textarea value={content.about_text_two} onChange={(e) => change("about_text_two", e.target.value)} rows={4} /></label><div className="admin-subheading">Processo</div><label>Título<input value={content.process_title} onChange={(e) => change("process_title", e.target.value)} /></label><label>Texto<textarea value={content.process_text} onChange={(e) => change("process_text", e.target.value)} rows={3} /></label><div className="admin-subheading">Contato</div><label>Título<input value={content.contact_title} onChange={(e) => change("contact_title", e.target.value)} /></label><label>Texto<textarea value={content.contact_text} onChange={(e) => change("contact_text", e.target.value)} rows={3} /></label><button className="admin-primary" type="submit"><Save size={16} /> Salvar textos</button></form></section>; }
-
-export default AdminApp;
+export default function AdminApp() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [loadingData, setLoadingData] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [authorized, setAuthorized] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [tab, setTab] = useState<Tab>("projects");
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const noticeId = useRef(0);
+  const [busy, setBusy] = useState(false);
+  const locked = useRef(false);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [tools, setTools] = useState<Tool[]>([]);
+  const [company, setCompany] = useState(emptyCompany);
+  const [developer, setDeveloper] = useState(emptyDeveloper);
+  const [content, setContent] = useState(emptyContent);
+  const [modal, setModal] = useState<Tab | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [projectForm, setProjectForm] = useState(emptyProject);
+  const [toolForm, setToolForm] = useState(emptyTool);
+  const [companyForm, setCompanyForm] = useState(emptyCompany);
+  const [developerForm, setDeveloperForm] = useState(emptyDeveloper);
+  const [contentForm, setContentForm] = useState(emptyContent);
+  const notify = (text: string, error = false) =>
+    setNotice({ id: ++noticeId.current, text, error });
+  const run = async (action: () => Promise<void>) => {
+    if (locked.current) return;
+    locked.current = true;
+    setBusy(true);
+    try {
+      await action();
+    } catch (error) {
+      notify(errorText(error), true);
+    } finally {
+      locked.current = false;
+      setBusy(false);
+    }
+  };
+  useEffect(() => {
+    if (!supabase) {
+      setChecking(false);
+      return;
+    }
+    let live = true;
+    supabase.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (live) {
+          if (error) notify(error.message, true);
+          setSession(data.session);
+          setChecking(false);
+        }
+      })
+      .catch((error) => {
+        if (live) {
+          notify(errorText(error), true);
+          setChecking(false);
+        }
+      });
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => {
+      if (live) {
+        setSession(next);
+        if (!next) {
+          setAuthorized(false);
+          setModal(null);
+        }
+      }
+    });
+    return () => {
+      live = false;
+      data.subscription.unsubscribe();
+    };
+  }, []);
+  useEffect(() => {
+    if (!session || !supabase) return;
+    let live = true;
+    setChecking(true);
+    supabase
+      .from("admin_users")
+      .select("user_id")
+      .eq("user_id", session.user.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!live) return;
+        setAuthorized(Boolean(data) && !error);
+        setChecking(false);
+        if (error) notify("Autorização: " + error.message, true);
+        else if (!data)
+          notify("Este usuário não está autorizado como administrador.", true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [session?.user.id]);
+  useEffect(() => {
+    if (!authorized) return;
+    let live = true;
+    setLoadingData(true);
+    // Loading must not be discarded by the mutation lock used during sign-in.
+    void loadData()
+      .catch((error) => {
+        if (live) {
+          setLoadError(errorText(error));
+          notify(errorText(error), true);
+        }
+      })
+      .finally(() => {
+        if (live) setLoadingData(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [authorized]);
+  async function loadData() {
+    if (!supabase) return;
+    const [p, t, c, d, s] = await Promise.all([
+      supabase.from("projects").select("*").order("created_at").order("id"),
+      supabase.from("tools").select("*").order("created_at").order("id"),
+      supabase
+        .from("company_profile")
+        .select("*")
+        .eq("id", "main")
+        .maybeSingle(),
+      supabase
+        .from("developer_profile")
+        .select("*")
+        .eq("id", "main")
+        .maybeSingle(),
+      supabase.from("site_content").select("*").eq("id", "main").maybeSingle(),
+    ]);
+    if (!p.error) setProjects(p.data ?? []);
+    if (!t.error) setTools(t.data ?? []);
+    if (c.data)
+      setCompany(
+        normaliseCompany(recordDraft(c.data as Company, emptyCompany)),
+      );
+    if (d.data) setDeveloper(recordDraft(d.data as Developer, emptyDeveloper));
+    if (s.data) setContent(recordDraft(s.data as Content, emptyContent));
+    const errors = [p, t, c, d, s].flatMap((r, i) =>
+      r.error
+        ? [
+            ["Projetos", "Conhecimentos", "Empresa", "Desenvolvedor", "Textos"][
+              i
+            ] +
+              ": " +
+              r.error.message,
+          ]
+        : [],
+    );
+    if (errors.length) {
+      setLoadError(errors.join("; "));
+      throw new Error(errors.join("; "));
+    }
+    setLoadError("");
+  }
+  function openProject(project?: Project) {
+    if (busy || loadError) return;
+    setEditing(project?.id ?? null);
+    setProjectForm(
+      project
+        ? recordDraft(project, emptyProject)
+        : {
+            ...emptyProject,
+            sort_order: Math.max(0, ...projects.map((p) => p.sort_order)) + 1,
+          },
+    );
+    setModal("projects");
+  }
+  function openTool(tool?: Tool) {
+    if (busy || loadError) return;
+    setEditing(tool?.id ?? null);
+    setToolForm(
+      tool
+        ? recordDraft(tool, emptyTool)
+        : {
+            ...emptyTool,
+            sort_order: Math.max(0, ...tools.map((t) => t.sort_order)) + 1,
+          },
+    );
+    setModal("tools");
+  }
+  function openProfile(kind: Tab) {
+    if (busy || loadError) return;
+    setCompanyForm({ ...company });
+    setDeveloperForm({ ...developer, phone: formatPhone(developer.phone) });
+    setContentForm({ ...content });
+    setModal(kind);
+  }
+  function save(event: FormEvent) {
+    event.preventDefault();
+    if (loadError) {
+      notify("Recarregue os dados antes de editar.", true);
+      return;
+    }
+    void run(async () => {
+      if (!supabase || !modal) return;
+      if (modal === "projects" || modal === "tools") {
+        const payload: Record<string, unknown> =
+          modal === "projects"
+            ? projectForm
+            : { ...toolForm, name: toolForm.name.trim() };
+        const result = editing
+          ? await supabase
+              .from(modal)
+              .update(payload)
+              .eq("id", editing)
+              .select()
+              .single()
+          : await supabase.from(modal).insert(payload).select().single();
+        if (result.error) throw result.error;
+        if (modal === "projects")
+          setProjects((current) =>
+            editing
+              ? current.map((p) =>
+                  p.id === editing ? (result.data as Project) : p,
+                )
+              : [...current, result.data as Project],
+          );
+        else
+          setTools((current) =>
+            editing
+              ? current.map((t) =>
+                  t.id === editing ? (result.data as Tool) : t,
+                )
+              : [...current, result.data as Tool],
+          );
+      } else {
+        const table =
+          modal === "company"
+            ? "company_profile"
+            : modal === "developer"
+              ? "developer_profile"
+              : "site_content";
+        const value: Record<string, unknown> =
+          modal === "company"
+            ? companyForm
+            : modal === "developer"
+              ? developerForm
+              : contentForm;
+        const result = await supabase
+          .from(table)
+          .upsert(value)
+          .select()
+          .single();
+        if (result.error) throw result.error;
+        if (modal === "company")
+          setCompany(
+            normaliseCompany(recordDraft(result.data as Company, emptyCompany)),
+          );
+        else if (modal === "developer")
+          setDeveloper(recordDraft(result.data as Developer, emptyDeveloper));
+        else setContent(recordDraft(result.data as Content, emptyContent));
+      }
+      setModal(null);
+      notify("Alterações salvas.");
+    });
+  }
+  function toggle(kind: "projects" | "tools", item: Project | Tool) {
+    void run(async () => {
+      if (!supabase) return;
+      const result = await supabase
+        .from(kind)
+        .update({ is_published: !item.is_published })
+        .eq("id", item.id)
+        .select()
+        .single();
+      if (result.error) throw result.error;
+      if (kind === "projects")
+        setProjects((current) =>
+          current.map((p) => (p.id === item.id ? (result.data as Project) : p)),
+        );
+      else
+        setTools((current) =>
+          current.map((t) => (t.id === item.id ? (result.data as Tool) : t)),
+        );
+      notify(
+        result.data.is_published
+          ? "Agora este item aparece no site."
+          : "Item ocultado do site.",
+      );
+    });
+  }
+  function remove(kind: "projects" | "tools", id: string) {
+    if (!window.confirm("Excluir este item? Essa ação não pode ser desfeita."))
+      return;
+    void run(async () => {
+      if (!supabase) return;
+      const result = await supabase
+        .from(kind)
+        .delete()
+        .eq("id", id)
+        .select("id")
+        .single();
+      if (result.error) throw result.error;
+      if (kind === "projects")
+        setProjects((current) => current.filter((p) => p.id !== id));
+      else setTools((current) => current.filter((t) => t.id !== id));
+      notify("Item excluído.");
+    });
+  }
+  function upload(file: File, folder: string, done: (url: string) => void) {
+    void run(async () => {
+      if (!supabase) return;
+      const extensions: Record<string, string> = {
+        "image/png": "png",
+        "image/jpeg": "jpg",
+        "image/webp": "webp",
+        "image/svg+xml": "svg",
+      };
+      if (!extensions[file.type])
+        throw new Error("Escolha uma imagem PNG, JPG, WebP ou SVG.");
+      if (file.size > 5 * 1024 * 1024)
+        throw new Error("A imagem deve ter no máximo 5 MB.");
+      const result = await supabase.storage
+        .from("profile-assets")
+        .upload(
+          folder + "/" + crypto.randomUUID() + "." + extensions[file.type],
+          file,
+          { contentType: file.type },
+        );
+      if (result.error) throw result.error;
+      done(
+        supabase.storage.from("profile-assets").getPublicUrl(result.data.path)
+          .data.publicUrl,
+      );
+      notify("Imagem carregada. Salve para aplicar a alteração.");
+    });
+  }
+  function lookupCnpj() {
+    void run(async () => {
+      const clean = companyForm.cnpj.replace(/\D/g, "");
+      if (clean.length !== 14)
+        throw new Error("Digite um CNPJ com 14 números.");
+      const response = await fetch(
+        "https://brasilapi.com.br/api/cnpj/v1/" + clean,
+      );
+      if (!response.ok)
+        throw new Error(
+          "Não foi possível consultar este CNPJ. Confira o número ou tente novamente.",
+        );
+      const data = await response.json();
+      setCompanyForm((current) =>
+        normaliseCompany({
+          ...current,
+          legal_name: data.razao_social || current.legal_name,
+          trade_name: data.nome_fantasia || current.trade_name,
+          address:
+            [
+              data.descricao_tipo_de_logradouro,
+              data.logradouro,
+              data.numero,
+              data.complemento,
+              data.bairro,
+            ]
+              .filter(Boolean)
+              .join(" ") || current.address,
+          city: data.municipio || current.city,
+          state: data.uf || current.state,
+          zip_code: data.cep || current.zip_code,
+          phone: data.ddd_telefone_1 || current.phone,
+          contact_email: data.email || current.contact_email,
+        }),
+      );
+      notify("Dados consultados. Confira e salve a empresa.");
+    });
+  }
+  const toast = <Toast notice={notice} dismiss={() => setNotice(null)} />;
+  if (checking || (authorized && loadingData))
+    return (
+      <div className="admin-loading">
+        <LoaderCircle className="spin" />
+        Carregando…
+        <BuildVersion />
+        {toast}
+      </div>
+    );
+  if (!supabaseConfigured)
+    return (
+      <div className="setup-page">
+        <h1>Administração não configurada</h1>
+        <p>Configure a conexão com o Supabase para acessar o painel.</p>
+        <a href="/">Voltar ao site</a>
+        <BuildVersion />
+      </div>
+    );
+  if (!session || !authorized)
+    return (
+      <div className="login-page">
+        {toast}
+        <div className="login-card">
+          <img src="/brand/enpiricos-logo.svg" alt="enpiricos" />
+          <p className="admin-kicker">/ área restrita</p>
+          <h1>Bem-vindo de volta.</h1>
+          <form
+            className="admin-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run(async () => {
+                const result = await supabase!.auth.signInWithPassword({
+                  email,
+                  password,
+                });
+                if (result.error)
+                  throw new Error(
+                    result.error.code === "invalid_credentials"
+                      ? "E-mail ou senha incorretos."
+                      : result.error.message,
+                  );
+              });
+            }}
+          >
+            <fieldset disabled={busy}>
+              <Field name="email" label="E-mail">
+                <input
+                  type="email"
+                  autoComplete="username"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </Field>
+              <Field name="password" label="Senha">
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+              </Field>
+              <button type="submit" className="admin-primary">
+                {busy ? "Entrando…" : "Entrar"}
+              </button>
+            </fieldset>
+          </form>
+          <a className="back-site" href="/">
+            Voltar ao site
+          </a>
+          <BuildVersion />
+        </div>
+      </div>
+    );
+  const selected = tabs.find((t) => t.id === tab)!;
+  return (
+    <div className="admin-shell">
+      {toast}
+      <aside className="admin-sidebar">
+        <a className="admin-logo" href="/">
+          <img src="/brand/enpiricos-logo-branca.svg" alt="enpiricos" />
+        </a>
+        <nav className="admin-nav" aria-label="Administração">
+          {tabs.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              className={tab === id ? "active" : ""}
+              title={label}
+              onClick={() => setTab(id)}
+            >
+              <Icon />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="admin-sidebar-bottom">
+          <a href="/">
+            <ArrowLeft />
+            Ver site
+          </a>
+          <div className="logout-row">
+            <button
+              onClick={() =>
+                void run(async () => {
+                  const result = await supabase!.auth.signOut();
+                  if (result.error) throw result.error;
+                })
+              }
+            >
+              <LogOut />
+              Sair
+            </button>
+            <BuildVersion />
+          </div>
+        </div>
+      </aside>
+      <main className="admin-main">
+        <header className="admin-header">
+          <div>
+            <p className="admin-kicker">/ painel administrativo</p>
+            <h1>
+              <selected.Icon />
+              {selected.label}
+            </h1>
+          </div>
+          <span className="admin-user">
+            <LockKeyhole />
+            Sessão protegida
+          </span>
+        </header>
+        {loadError ? (
+          <section className="admin-panel" role="alert">
+            <h2>Não foi possível carregar os dados</h2>
+            <p className="panel-description">
+              A edição está bloqueada para evitar substituir informações
+              existentes por campos vazios.
+            </p>
+            <button
+              className="admin-primary"
+              disabled={busy}
+              onClick={() => void run(loadData)}
+            >
+              <LoaderCircle /> Tentar novamente
+            </button>
+          </section>
+        ) : (
+          <>
+            {(tab === "projects" || tab === "tools") && (
+              <section className="admin-panel">
+                <div className="panel-heading">
+                  <div>
+                    <p className="admin-kicker">
+                      {tab === "projects" ? projects.length : tools.length}{" "}
+                      cadastrados
+                    </p>
+                    <h2>
+                      {tab === "projects"
+                        ? "Seus projetos"
+                        : "Ferramentas e conhecimentos"}
+                    </h2>
+                  </div>
+                  <button
+                    className="icon-button"
+                    disabled={busy}
+                    aria-label={
+                      tab === "projects" ? "Novo projeto" : "Novo conhecimento"
+                    }
+                    onClick={() =>
+                      tab === "projects" ? openProject() : openTool()
+                    }
+                  >
+                    <Plus />
+                  </button>
+                </div>
+                <p className="panel-description">
+                  Use Exibir ou Ocultar para alterar a presença no site. Na
+                  listagem, a alteração é salva imediatamente.
+                </p>
+                <div className="project-admin-list">
+                  {(tab === "projects" ? projects : tools).map((item) => (
+                    <div className="project-admin-item" key={item.id}>
+                      <div className="admin-item-leading">
+                        <div className="admin-item-visual">
+                          {"title" in item ? (
+                            item.logo_url ? (
+                              <img
+                                src={item.logo_url}
+                                alt={"Logo de " + item.title}
+                              />
+                            ) : (
+                              <FolderKanban />
+                            )
+                          ) : (
+                            <TechnologyIcon
+                              name={item.icon_name}
+                              url={item.icon_url}
+                              label={item.name || item.icon_name}
+                            />
+                          )}
+                        </div>
+                        <div className="admin-item-copy">
+                          <strong>
+                            {"title" in item
+                              ? item.title
+                              : item.name ||
+                                item.icon_name ||
+                                "Ícone personalizado"}
+                          </strong>
+                          <small>
+                            {"eyebrow" in item ? item.eyebrow : item.category} ·{" "}
+                            {item.is_published
+                              ? "Exibido no site"
+                              : "Oculto do site"}
+                          </small>
+                        </div>
+                      </div>
+                      <div className="item-actions">
+                        <button
+                          className="visibility-toggle"
+                          disabled={busy}
+                          aria-label={
+                            (item.is_published ? "Ocultar " : "Exibir ") +
+                            ("title" in item
+                              ? item.title
+                              : item.name || item.icon_name || "conhecimento")
+                          }
+                          onClick={() =>
+                            toggle(tab as "projects" | "tools", item)
+                          }
+                        >
+                          {item.is_published ? <Eye /> : <EyeOff />}
+                          <span>
+                            {item.is_published ? "Ocultar" : "Exibir"}
+                          </span>
+                        </button>
+                        {"href" in item && (
+                          <a
+                            href={item.href}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={"Abrir " + item.title}
+                          >
+                            <ExternalLink />
+                          </a>
+                        )}
+                        <button
+                          disabled={busy}
+                          aria-label={
+                            "Editar " +
+                            ("title" in item
+                              ? item.title
+                              : item.name || item.icon_name)
+                          }
+                          onClick={() =>
+                            "title" in item ? openProject(item) : openTool(item)
+                          }
+                        >
+                          <Pencil />
+                        </button>
+                        <button
+                          disabled={busy}
+                          aria-label={
+                            "Excluir " +
+                            ("title" in item
+                              ? item.title
+                              : item.name || item.icon_name)
+                          }
+                          onClick={() =>
+                            remove(tab as "projects" | "tools", item.id)
+                          }
+                        >
+                          <Trash2 />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {!(tab === "projects" ? projects : tools).length && (
+                    <p className="empty-state">
+                      Nenhum item cadastrado. Use o botão + para adicionar.
+                    </p>
+                  )}
+                </div>
+              </section>
+            )}
+            {tab === "company" && (
+              <Summary
+                title="Perfil da empresa"
+                edit={() => openProfile("company")}
+              >
+                <Info name="cnpj" label="CNPJ" value={company.cnpj} />
+                {companyFields.map(([key, label]) => (
+                  <Info
+                    key={key}
+                    name={key}
+                    label={label}
+                    value={company[key]}
+                  />
+                ))}
+              </Summary>
+            )}
+            {tab === "developer" && (
+              <Summary
+                title="Perfil do desenvolvedor"
+                edit={() => openProfile("developer")}
+              >
+                {developer.avatar_url && (
+                  <img
+                    className="summary-avatar"
+                    src={developer.avatar_url}
+                    alt={developer.full_name}
+                  />
+                )}
+                {developerFields.map(([key, label]) => (
+                  <Info
+                    key={key}
+                    name={key}
+                    label={label}
+                    value={developer[key]}
+                  />
+                ))}
+              </Summary>
+            )}
+            {tab === "content" && (
+              <Summary
+                title="Textos do site"
+                edit={() => openProfile("content")}
+              >
+                {contentFields.map(([key, label]) => (
+                  <Info
+                    key={key}
+                    name={key}
+                    label={label}
+                    value={content[key]}
+                  />
+                ))}
+              </Summary>
+            )}
+          </>
+        )}
+      </main>
+      {modal && (
+        <Modal
+          busy={busy}
+          title={
+            modal === "projects"
+              ? editing
+                ? "Editar projeto"
+                : "Novo projeto"
+              : modal === "tools"
+                ? editing
+                  ? "Editar conhecimento"
+                  : "Novo conhecimento"
+                : modal === "company"
+                  ? "Editar empresa"
+                  : modal === "developer"
+                    ? "Editar desenvolvedor"
+                    : "Editar textos do site"
+          }
+          close={() => setModal(null)}
+        >
+          <form className="admin-form" onSubmit={save}>
+            <fieldset disabled={busy}>
+              {modal === "projects" && (
+                <>
+                  <div className="form-row">
+                    <Field name="title" label="Título">
+                      <input
+                        value={projectForm.title}
+                        onChange={(e) =>
+                          setProjectForm({
+                            ...projectForm,
+                            title: e.target.value,
+                          })
+                        }
+                        required
+                      />
+                    </Field>
+                    <Field name="category" label="Categoria">
+                      <input
+                        value={projectForm.eyebrow}
+                        onChange={(e) =>
+                          setProjectForm({
+                            ...projectForm,
+                            eyebrow: e.target.value,
+                          })
+                        }
+                        required
+                      />
+                    </Field>
+                  </div>
+                  <Field name="description" label="Descrição">
+                    <textarea
+                      rows={4}
+                      value={projectForm.description}
+                      onChange={(e) =>
+                        setProjectForm({
+                          ...projectForm,
+                          description: e.target.value,
+                        })
+                      }
+                      required
+                    />
+                  </Field>
+                  <div className="form-row">
+                    <Field name="stack" label="Tecnologias">
+                      <input
+                        value={projectForm.stack}
+                        onChange={(e) =>
+                          setProjectForm({
+                            ...projectForm,
+                            stack: e.target.value,
+                          })
+                        }
+                      />
+                    </Field>
+                    <Field name="href" label="Link do projeto">
+                      <input
+                        type="url"
+                        value={projectForm.href}
+                        onChange={(e) =>
+                          setProjectForm({
+                            ...projectForm,
+                            href: e.target.value,
+                          })
+                        }
+                        required
+                      />
+                    </Field>
+                  </div>
+                  <ImageUpload
+                    label="Enviar logo do projeto"
+                    url={projectForm.logo_url}
+                    onUpload={(file) =>
+                      upload(file, "projects", (url) =>
+                        setProjectForm((current) => ({
+                          ...current,
+                          logo_url: url,
+                        })),
+                      )
+                    }
+                    onRemove={() =>
+                      setProjectForm({ ...projectForm, logo_url: "" })
+                    }
+                  />
+                  <Field name="tone" label="Cor do cartão">
+                    <select
+                      value={projectForm.tone}
+                      onChange={(e) =>
+                        setProjectForm({
+                          ...projectForm,
+                          tone: e.target.value as Project["tone"],
+                        })
+                      }
+                    >
+                      <option value="blue">Azul</option>
+                      <option value="black">Preto</option>
+                      <option value="white">Branco</option>
+                    </select>
+                  </Field>
+                  <VisibilityControl
+                    project
+                    value={projectForm.is_published}
+                    onChange={(value) =>
+                      setProjectForm({ ...projectForm, is_published: value })
+                    }
+                  />
+                </>
+              )}
+              {modal === "tools" && (
+                <>
+                  <div className="form-row">
+                    <Field name="name" label="Nome (opcional)">
+                      <input
+                        placeholder="Deixe vazio para exibir apenas o ícone"
+                        value={toolForm.name}
+                        onChange={(e) =>
+                          setToolForm({ ...toolForm, name: e.target.value })
+                        }
+                      />
+                    </Field>
+                    <Field name="category" label="Categoria">
+                      <input
+                        value={toolForm.category}
+                        onChange={(e) =>
+                          setToolForm({ ...toolForm, category: e.target.value })
+                        }
+                      />
+                    </Field>
+                  </div>
+                  <IconPicker
+                    name={toolForm.icon_name}
+                    url={toolForm.icon_url}
+                    select={(name) =>
+                      setToolForm({
+                        ...toolForm,
+                        icon_name: name,
+                        icon_url: "",
+                      })
+                    }
+                  />
+                  <div className="selected-icon">
+                    <div className="icon-preview">
+                      <TechnologyIcon
+                        name={toolForm.icon_name}
+                        url={toolForm.icon_url}
+                        label="Prévia do ícone selecionado"
+                      />
+                    </div>
+                    <span>
+                      {toolForm.icon_url
+                        ? "Imagem personalizada"
+                        : toolForm.icon_name}
+                    </span>
+                  </div>
+                  <ImageUpload
+                    label="Enviar imagem do conhecimento"
+                    url={toolForm.icon_url}
+                    onUpload={(file) =>
+                      upload(file, "tools", (url) =>
+                        setToolForm((current) => ({
+                          ...current,
+                          icon_url: url,
+                        })),
+                      )
+                    }
+                    onRemove={() => setToolForm({ ...toolForm, icon_url: "" })}
+                  />
+                  <VisibilityControl
+                    value={toolForm.is_published}
+                    onChange={(value) =>
+                      setToolForm({ ...toolForm, is_published: value })
+                    }
+                  />
+                </>
+              )}
+              {modal === "company" && (
+                <>
+                  <Field name="cnpj" label="CNPJ">
+                    <div className="input-action">
+                      <input
+                        inputMode="numeric"
+                        autoComplete="off"
+                        value={companyForm.cnpj}
+                        onChange={(e) =>
+                          setCompanyForm({
+                            ...companyForm,
+                            cnpj: formatCnpj(e.target.value),
+                          })
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="admin-secondary"
+                        onClick={lookupCnpj}
+                      >
+                        <Search />
+                        Consultar CNPJ
+                      </button>
+                    </div>
+                  </Field>
+                  <div className="form-row">
+                    {companyFields.map(([key, label]) => (
+                      <Field key={key} name={key} label={label}>
+                        {key === "state" ? (
+                          <select
+                            value={companyForm.state}
+                            onChange={(e) =>
+                              setCompanyForm({
+                                ...companyForm,
+                                state: e.target.value,
+                              })
+                            }
+                          >
+                            <option value="">Selecione o estado</option>
+                            {Object.entries(states).map(([uf, name]) => (
+                              <option key={uf} value={uf}>
+                                {name} ({uf})
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            type={
+                              key.includes("email")
+                                ? "email"
+                                : key.includes("url") || key === "website"
+                                  ? "url"
+                                  : key === "phone"
+                                    ? "tel"
+                                    : "text"
+                            }
+                            inputMode={
+                              key === "zip_code" ? "numeric" : undefined
+                            }
+                            value={companyForm[key]}
+                            onChange={(e) =>
+                              setCompanyForm({
+                                ...companyForm,
+                                [key]:
+                                  key === "phone"
+                                    ? formatPhone(e.target.value)
+                                    : key === "zip_code"
+                                      ? formatCep(e.target.value)
+                                      : e.target.value,
+                              })
+                            }
+                          />
+                        )}
+                      </Field>
+                    ))}
+                  </div>
+                </>
+              )}
+              {modal === "developer" && (
+                <>
+                  <ImageUpload
+                    label="Enviar foto"
+                    url={developerForm.avatar_url}
+                    onUpload={(file) =>
+                      upload(file, "profile", (url) =>
+                        setDeveloperForm((current) => ({
+                          ...current,
+                          avatar_url: url,
+                        })),
+                      )
+                    }
+                    onRemove={() =>
+                      setDeveloperForm({ ...developerForm, avatar_url: "" })
+                    }
+                  />
+                  <div className="form-row">
+                    {developerFields.map(([key, label]) => (
+                      <Field key={key} name={key} label={label}>
+                        {key === "bio" ? (
+                          <textarea
+                            rows={4}
+                            value={developerForm[key]}
+                            onChange={(e) =>
+                              setDeveloperForm({
+                                ...developerForm,
+                                [key]: e.target.value,
+                              })
+                            }
+                          />
+                        ) : (
+                          <input
+                            type={
+                              key.includes("email")
+                                ? "email"
+                                : key.includes("url")
+                                  ? "url"
+                                  : key === "phone"
+                                    ? "tel"
+                                    : "text"
+                            }
+                            value={developerForm[key]}
+                            onChange={(e) =>
+                              setDeveloperForm({
+                                ...developerForm,
+                                [key]:
+                                  key === "phone"
+                                    ? formatPhone(e.target.value)
+                                    : e.target.value,
+                              })
+                            }
+                          />
+                        )}
+                      </Field>
+                    ))}
+                  </div>
+                </>
+              )}
+              {modal === "content" &&
+                contentFields.map(([key, label]) => (
+                  <Field key={key} name={key} label={label}>
+                    {key.includes("title") ? (
+                      <input
+                        value={contentForm[key]}
+                        onChange={(e) =>
+                          setContentForm({
+                            ...contentForm,
+                            [key]: e.target.value,
+                          })
+                        }
+                      />
+                    ) : (
+                      <textarea
+                        rows={3}
+                        value={contentForm[key]}
+                        onChange={(e) =>
+                          setContentForm({
+                            ...contentForm,
+                            [key]: e.target.value,
+                          })
+                        }
+                      />
+                    )}
+                  </Field>
+                ))}
+              <button className="admin-primary" type="submit">
+                {busy ? <LoaderCircle className="spin" /> : <Save />}
+                {busy ? "Aguarde…" : "Salvar alterações"}
+              </button>
+            </fieldset>
+          </form>
+        </Modal>
+      )}
+    </div>
+  );
+}

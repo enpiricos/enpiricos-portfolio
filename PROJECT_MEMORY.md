@@ -1,0 +1,100 @@
+# Memória do projeto — enpiricos-portfolio
+
+Atualizada em: 2026-11-27.
+
+## Como usar
+
+Esta memória registra os pedidos do usuário e evita que precisem ser repetidos. Não é uma lista de funcionalidades concluídas. Verifique o código, os testes e a versão publicada antes de afirmar que algo foi corrigido. Atualize o estado com evidências após cada trabalho relevante.
+
+## Contexto
+
+- Portfólio público: https://www.enpiricos.com.br/; administração em `/admin`.
+- Projeto React, TypeScript, Vite, Bun, Supabase e Vercel.
+- Comunicação em português, objetiva. O usuário está frustrado com pedidos repetidos, ícones incorretos e builds quebrados.
+- Prioridade: corrigir os problemas reais e validar, sem promessas de conclusão não comprovadas.
+
+## Requisitos já pedidos — preservar
+
+### Conhecimentos e ícones
+
+- Seletor visual de ícones: mostrar os desenhos, não apenas nomes em um select.
+- Incluir marcas de tecnologia reconhecíveis, como Vite, Node.js, Oracle, React, TypeScript, Supabase, Docker, Git, Figma e PostgreSQL.
+- Permitir upload de imagem/logo e cadastro somente com ícone, sem nome obrigatório.
+- Não pedir ordem no modal: usar ordem de criação.
+- Seletor deve caber no modal, sem sobreposição nem rolagem horizontal; ícones com bom contraste e tamanho consistente.
+- Mostrar o ícone/logo correto e centralizado na listagem administrativa, no seletor e na faixa pública.
+- Selecionar um ícone da biblioteca deve permitir substituir uma imagem enviada anteriormente.
+- Faixa pública deve passar continuamente, sem acabar ou deixar lacunas.
+- Controle de visibilidade deve ser legível e funcional. O usuário relatou repetidamente que “Mostrar na faixa do site”, “Visível no site” e “Publicar no site” aparecem como campos quebrados e não deixam claro seu efeito.
+- Permitir alternar visibilidade na listagem e manter estado consistente com o editor e o site após salvar/recarregar.
+
+### Modais, campos e avisos
+
+- Todos os modais devem ter botão de fechar e fechar ao clicar fora.
+- Ícones junto dos campos, inclusive categoria, e-mail, telefone e redes sociais; não flutuando em outra linha.
+- Usar logos reais das redes sociais, especialmente LinkedIn e WhatsApp, e não símbolos genéricos que tentem representá-las.
+- Aumentar a legibilidade e o tamanho dos ícones no admin, modais e rodapé público.
+- Aplicar máscaras aos campos apropriados, como CNPJ, telefone e CEP.
+- Empresa: CNPJ primeiro; consulta deve preencher os dados da empresa.
+- Alertas em toast, com desaparecimento automático; não como mensagens permanentes na página.
+- Falha ao salvar não pode parecer sucesso nem descartar silenciosamente as alterações.
+
+### Site público, perfis e projetos
+
+- Remover o texto fixo “Engenheiro de software · Rio de Janeiro” e o ponto azul acima do título/abaixo da logo.
+- Dados da empresa no site: apenas CNPJ e estado por extenso, com frase como “De Goiás para o mundo!” ao lado do CNPJ. Demais informações empresariais apenas no admin.
+- Manter empresa, desenvolvedor e textos do site separados.
+- Rodapé com logos reais de Instagram, LinkedIn, GitHub e demais redes configuradas.
+- Projetos devem permitir upload, edição e exibição de logo.
+- Visibilidade dos projetos precisa funcionar; uma lista publicada vazia não deve ressuscitar projetos de demonstração.
+- Versão deve identificar o build realmente publicado, ficar acessível em todas as páginas e também junto de Sair no admin. Não usar versão estática que não identifica o build.
+
+## Regressões mais recentes — corrigidas e cobertas por testes
+
+- O checkbox alto/vazio foi substituído por switch com estado e explicação; validado no editor, lista e público.
+- Logos dos conhecimentos centralizadas na listagem; verificação geométrica e capturas em desktop/celular.
+- Consulta pública passa a carregar e renderizar a marca/imagem gravada; testes verificam o SVG e a imagem efetivamente decodificada.
+- Não assumir que esses problemas são cache ou deploy antigo: investigar o código e o build servido.
+
+## Histórico técnico relevante — conferir antes de reutilizar conclusões
+
+- Houve erro PGRST205 para `company_profile`, `developer_profile` e `site_content`. O usuário informou que executou todas as migrations e o erro parou. Não pedir indiscriminadamente para executá-las de novo.
+- Houve build quebrado por imports Font Awesome sem dependências e depois por `__APP_VERSION__` sem declaração reconhecida pelo TypeScript. Validar dependências, lockfile, declaração e configuração de build juntos.
+- Investigar seleções de colunas do Supabase: leitura pública precisa incluir `icon_name`, `icon_url` e `logo_url` para renderizar os valores gravados.
+- Investigar CSS genérico de inputs com `appearance: none` aplicado a checkboxes; classes globais como `.brand`; e regras de spans da listagem sobrescrevendo centralização dos ícones.
+- Verificar se seleções da biblioteca limpam `icon_url`, para que a imagem anterior não sobreponha o novo ícone.
+- Não usar manipulação manual do DOM para inserir ícones em labels React; preferir componentes explícitos.
+- Antes de reexecutar migrations, ler o SQL: scripts de migração de perfis podem copiar dados antigos e sobrescrever dados atuais.
+
+## Estado verificado nesta atualização
+
+- Auditoria completa em [docs/REQUIREMENTS_AUDIT.md](./docs/REQUIREMENTS_AUDIT.md), incluindo os motivos da insatisfação: pedidos repetidos sem resultado, ausência de validação do fluxo e confusão entre alteração local e produção.
+- O admin foi corrigido para usar componentes React explícitos de campo/ícone, Modal compartilhado e switch acessível. Não há mais inserção manual de ícones no DOM nem checkbox com aparência de input de texto.
+- Rascunhos de empresa, desenvolvedor e textos são separados dos dados salvos. Gravações aguardam resposta com uma linha retornada; erro mantém o editor aberto. Falha ao carregar dados bloqueia edição e oferece recarregamento, para impedir sobrescrever um perfil existente com defaults vazios.
+- Exibir/Ocultar na lista grava imediatamente e sincroniza o estado usado pelo editor. Editar/criar ficam bloqueados durante a operação para não copiar visibilidade antiga.
+- Catálogo compartilhado com 69 ícones, busca, SVGs de marcas e logo Oracle de fonte Devicon; usado no modal, listagem e site. Upload usa contain e seleção de biblioteca limpa imagem anterior. Nome é opcional; ordem é de criação.
+- Consulta pública inclui as colunas de logos. Faixa usa grupos iguais, repetição calculada e ResizeObserver. Projetos vazios não voltam a exibir exemplos.
+- Site não renderiza o kicker antigo/ponto azul. Consulta empresarial limitada a CNPJ/estado; redes/e-mail pessoais vêm do desenvolvedor. As 27 UFs são expandidas.
+- Logos de projetos são preservadas ao editar e renderizadas no admin e no site. Toasts têm identidade por evento, duração de 4,5s e botão de fechar.
+- Identificação do build inclui versão, SHA e data UTC. Manifesto público `build-info.json` sem cache; identificador também no rodapé público e junto de Sair/login.
+- Os scripts de inicialização passaram a preservar perfis já existentes, não duplicar projetos por href e permitir recriação das policies. Nenhum script foi executado no banco real nesta tarefa.
+- Build local passou; instalação independente com `bun install --frozen-lockfile` e build também passou, sem copiar `.env` ou `node_modules`.
+- Três testes PostgreSQL em memória (PGlite) passaram: versões únicas/ordem, preservação dos perfis/projetos em reexecuções e inicialização de Preview vazio apenas pelas migrations. Não equivalem a teste no banco remoto.
+- O check Supabase Preview do commit anterior falhava por `schema_migrations_pkey`, versão duplicada `20261120` (check GitHub 136528050954). Mantida a versão histórica de `20261120_portfolio_admin_upgrade.sql`; os outros quatro scripts agora têm versões únicas `20261121000100` até `20261121000400`, na ordem separação → ícones → logos → remoção do texto fixo. A primeira migration também inicializa as tabelas-base para ambientes vazios. Não foi executado migration repair remoto.
+- A limpeza SQL do kicker só remove o placeholder exato antigo, não textos personalizados contendo “Engenheiro de software”. Reexecuções preservam alterações já salvas.
+- Playwright: 40 cenários distintos validados com Supabase simulado e rede externa bloqueada. Resultado completo: 38 aprovados e duas falhas de teste (normalização de espaços no select e prazo insuficiente para 27 navegações). As duas verificações foram ajustadas e passaram no reteste focado. Não afirmar que houve uma única execução integral com 40 aprovados. Detalhes em [tests/REPORT.md](./tests/REPORT.md).
+- Cobertura inclui login/restauração/logout, sete editores × três maneiras de fechar, foco, falha de gravação/rascunho/repetição, masks, toasts de 4,5s, upload real no mock multipart, troca de imagem por marca, visibilidade lista/editor/site, ordem de criação, ícones junto dos campos, redes oficiais, 27 UFs, versão em todas as áreas e faixa contínua/redimensionamento/movimento reduzido. Capturas responsivas revisadas; arquivos gerados ficam ignorados no Git.
+- Ainda não declarar publicação confirmada: antes desta entrega, o Git remoto apontava para `54b9154`, com check Vercel bem-sucedido, mas sem as alterações locais atuais. A checagem direta do domínio customizado encontrou falha de cadeia de certificado neste ambiente; não desativar TLS para contornar isso.
+
+### Observação de escopo
+
+Limitar dados exibidos/consultados no frontend não restringe por si só o acesso direto à API. As políticas existentes de leitura de `company_profile` foram preservadas, sem alteração remota de permissões. Não afirmar que houve endurecimento de RLS nesta entrega.
+
+## Checklist de entrega
+
+1. Ler esta memória e inspecionar alterações locais antes de editar.
+2. Corrigir a causa e verificar o fluxo completo: editar, salvar, recarregar e exibir publicamente quando aplicável.
+3. Validar build com dependências declaradas e lockfile coerente; quando pertinente, usar instalação limpa para detectar dependências locais não versionadas.
+4. Conferir visualmente ícones, estado do controle e layout responsivo, não apenas compilação.
+5. Separar claramente: alterado localmente, build validado, enviado ao Git e confirmado em produção.
+6. Atualizar esta memória com resultados reais e pendências. Nunca incluir credenciais.

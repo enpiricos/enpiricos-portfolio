@@ -68,18 +68,30 @@ create policy "admins can manage developer profile" on public.developer_profile 
 create policy "public can read site content" on public.site_content for select to anon, authenticated using (id = 'main');
 create policy "admins can manage site content" on public.site_content for all to authenticated using (exists (select 1 from public.admin_users where user_id = auth.uid())) with check (exists (select 1 from public.admin_users where user_id = auth.uid()));
 
+-- Copy the original profile only when the destination row does not exist.
+-- Keep this before fallback seeds so saved profiles always take precedence.
+insert into public.developer_profile (id, full_name, role, bio, contact_email, phone, avatar_url, github_url, linkedin_url, instagram_url)
+select p.id, p.full_name, p.role, p.bio, p.contact_email, p.phone, p.avatar_url, p.github_url, p.linkedin_url, p.instagram_url
+from public.site_profile p where p.id = 'main'
+on conflict (id) do nothing;
+
+insert into public.company_profile (id, cnpj, address, contact_email, phone)
+select p.id, p.cnpj, p.address, case when p.contact_email like '%@rizzonet%' then 'contato@enpiricos.com.br' else p.contact_email end, p.phone
+from public.site_profile p where p.id = 'main'
+on conflict (id) do nothing;
+
+insert into public.site_content (id, hero_kicker, hero_title, hero_lede, about_title, about_text_one, about_text_two, process_title, process_text, contact_title, contact_text)
+select p.id, p.hero_kicker, p.hero_title, p.hero_lede, p.about_title, p.about_text_one, p.about_text_two, p.process_title, p.process_text, p.contact_title, p.contact_text
+from public.site_profile p where p.id = 'main'
+on conflict (id) do nothing;
+
 insert into public.company_profile (id, contact_email, instagram_url, linkedin_url)
 values ('main', 'contato@enpiricos.com.br', '', '') on conflict (id) do nothing;
 
 insert into public.developer_profile (id, full_name, role, contact_email, github_url)
-values ('main', 'Eliseu Rodrigues Guimarães Costa', 'Engenheiro de software', 'eliseu.guimaraes@rizzonet.com.br', 'https://github.com/enpiricos') on conflict (id) do nothing;
+values ('main', 'Eliseu Rodrigues Guimarães Costa', 'Engenheiro de software', '', 'https://github.com/enpiricos') on conflict (id) do nothing;
 
 insert into public.site_content (id, hero_kicker, hero_title, hero_lede, about_title, about_text_one, about_text_two, process_title, process_text, contact_title, contact_text)
-values ('main', 'Engenheiro de software · Rio de Janeiro', 'Ideias fortes merecem tecnologia.', 'Eu construo produtos digitais que conectam estratégia, engenharia e pessoas.', 'Engenharia com visão de produto.', 'Sou Eliseu, engenheiro de software. Trabalho na interseção entre tecnologia, produto e pessoas para transformar problemas complexos em experiências simples.', 'Do primeiro esboço ao deploy, penso em sistemas que fazem sentido para quem usa e para quem mantém. Código é ferramenta; impacto é o objetivo.', 'Clareza antes do código.', 'Um processo simples para transformar problemas complexos em produtos que funcionam.', 'Tem uma ideia? Vamos tirar do papel.', 'Conte o que você está construindo e vamos pensar juntos nos próximos passos.') on conflict (id) do nothing;
-
--- Optional one-time migration from the original mixed profile table.
-update public.developer_profile d set full_name = p.full_name, role = p.role, bio = p.bio, contact_email = p.contact_email, phone = p.phone, avatar_url = p.avatar_url, github_url = p.github_url, linkedin_url = p.linkedin_url, instagram_url = p.instagram_url from public.site_profile p where p.id = 'main' and d.id = 'main';
-update public.company_profile c set cnpj = p.cnpj, address = p.address, contact_email = case when p.contact_email like '%@rizzonet%' then c.contact_email else p.contact_email end, phone = p.phone from public.site_profile p where p.id = 'main' and c.id = 'main';
-update public.site_content s set hero_kicker = p.hero_kicker, hero_title = p.hero_title, hero_lede = p.hero_lede, about_title = p.about_title, about_text_one = p.about_text_one, about_text_two = p.about_text_two, process_title = p.process_title, process_text = p.process_text, contact_title = p.contact_title, contact_text = p.contact_text from public.site_profile p where p.id = 'main' and s.id = 'main';
+values ('main', '', 'Ideias fortes merecem tecnologia.', 'Eu construo produtos digitais que conectam estratégia, engenharia e pessoas.', 'Engenharia com visão de produto.', 'Sou Eliseu, engenheiro de software. Trabalho na interseção entre tecnologia, produto e pessoas para transformar problemas complexos em experiências simples.', 'Do primeiro esboço ao deploy, penso em sistemas que fazem sentido para quem usa e para quem mantém. Código é ferramenta; impacto é o objetivo.', 'Clareza antes do código.', 'Um processo simples para transformar problemas complexos em produtos que funcionam.', 'Tem uma ideia? Vamos tirar do papel.', 'Conte o que você está construindo e vamos pensar juntos nos próximos passos.') on conflict (id) do nothing;
 
 notify pgrst, 'reload schema';

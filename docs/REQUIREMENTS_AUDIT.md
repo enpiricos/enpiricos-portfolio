@@ -1,0 +1,47 @@
+# Auditoria dos pedidos e regressões
+
+Data: 2026-11-27. Consulte também [a memória do projeto](../PROJECT_MEMORY.md).
+
+## O que provocou a insatisfação
+
+O usuário precisou repetir os mesmos pedidos sem ver o resultado: seletores e checkboxes quebrados, logos genéricas no lugar das marcas, falta de ícones nos campos, dados que pareciam salvos mas desapareciam e builds publicados com falhas de compilação. As respostas anteriores confundiram alteração local com entrega em produção e não verificaram o fluxo completo. A entrega precisa demonstrar o resultado, não apenas afirmar que houve uma mudança.
+
+## Cobertura da correção
+
+| Pedido | Causa encontrada | Correção no código |
+| --- | --- | --- |
+| Visibilidade compreensível e funcional | Checkbox recebia estilo de campo de texto; cópia local da lista divergia do editor | Switch acessível, estado escrito e explicação; listagem salva imediatamente e atualiza o mesmo estado usado pelo editor |
+| Dados persistirem | Perfil era fechado sem aguardar upsert; rascunho alterava a visualização antes de salvar | Rascunhos separados; resposta do banco confirma a gravação e atualiza o estado; erro mantém modal e campos |
+| Logo nos conhecimentos e no site | Consulta pública não incluía colunas dos ícones; CSS global conflitava com `.brand` e spans da listagem | Consulta explícita das colunas; um componente compartilhado para seletor, listagem e faixa |
+| Catálogo visual completo | Select de nomes e pequenas opções sobrepostas | Catálogo pesquisável com 69 opções, SVGs de marcas, Oracle local, grade responsiva e imagem personalizada |
+| Nome opcional e imagem substituível | URL enviada tinha prioridade mesmo após escolher outro ícone | Nome não obrigatório; seleção da biblioteca limpa a URL; botão para remover imagem |
+| Faixa infinita | Uma duplicação não cobria telas largas; distância/gaps inconsistentes | Grupos idênticos, medição por ResizeObserver e repetições suficientes para cobrir o viewport |
+| Ordem automática | Campo de ordem no modal e ordenação inconsistente | Campos removidos; listagem e consulta pública usam criação e ID como desempate |
+| Todos os modais fecharem | Editores de perfil simulavam modal por sombra CSS | Componente Modal único com X, fundo, Escape, identificação e contenção de foco |
+| Ícones junto dos campos | Inserção manual no DOM; correspondência de “link” interceptava LinkedIn | Labels React explícitos; Lucide para interface, SVGs Font Awesome para marcas sociais |
+| Ícones maiores e centralizados | Estilos conflitantes e dimensões pequenas | Campos com 22px, catálogo/logos com 32px, área de logo da listagem com 60px e redes públicas com 26px |
+| Máscaras e consulta CNPJ | Máscara alterava diretamente o DOM e não necessariamente o estado React | Máscaras controladas de CNPJ, CEP e telefone; CNPJ primeiro e preenchimento por consulta |
+| Toasts desaparecerem | Avisos persistentes e efeitos dependentes de mensagens iguais | Um toast com identidade por evento, prazo de 4,5s e botão de fechar |
+| Remover texto de Rio e ponto azul | Fallback e marcação estática | Chamada antiga removida da renderização e fallback; ponto removido |
+| Privacidade visual da empresa | Mistura entre perfis empresarial e pessoal | Site consulta apenas CNPJ/estado da empresa e usa redes/e-mail pessoais do desenvolvedor |
+| Estado por extenso | Tratamento especial apenas de GO | Mapeamento das 27 UFs e frase “De Goiás para o mundo!” |
+| Logo de projeto | Campo perdido ao abrir editor e consulta pública incompleta | Upload/remoção, preservação no rascunho e renderização na lista e cartão público |
+| Ocultar todos os projetos | Resultado vazio mantinha exemplos | Coleção vazia permanece vazia |
+| Versão real do build | Texto estático ou somente hash sem distinguir recompilações | Versão + SHA + data UTC da compilação no admin/login/site e manifesto build-info.json |
+| Não quebrar deploy | Dependências e declarações ausentes no Git | Dependências/lockfile incluídos; build e suíte de regressão no CI |
+| Erro vermelho Supabase Preview no GitHub | Cinco arquivos compartilhavam a versão 20261120; check remoto registra conflito schema_migrations_pkey | Preservada a primeira versão histórica; quatro versões únicas em ordem de dependência; bootstrap de tabelas para Preview vazio e teste de histórico |
+| Memória local | Pedido havia sido ignorado | AGENTS.md exige leitura e atualização de PROJECT_MEMORY.md |
+
+## Limites da verificação
+
+As correções de interface não alteram automaticamente as políticas de acesso do Supabase. Limitar os campos consultados/exibidos no site não equivale a restringir acesso direto à API. Nenhuma migration foi reaplicada e nenhum dado real foi usado nos testes simulados.
+
+## Validação realizada
+
+- Build TypeScript/Vite aprovado na pasta de trabalho e em instalação separada com lockfile congelado, sem copiar `.env` ou dependências locais.
+- 40 cenários de navegador validados: 38 aprovados na execução completa e dois aprovados no reteste focado após ajustes de asserção/prazo. [Relatório detalhado](../tests/REPORT.md).
+- Três testes PostgreSQL/PGlite aprovados: unicidade/ordem das versões, preservação dos dados e inicialização vazia somente pelas migrations.
+- Capturas e verificações geométricas confirmam seletor sem rolagem horizontal e ícones centralizados em 375, 768 e 1440 px. Faixa exercitada até 2560 px, com um único ícone e nome extenso.
+- Adicionados testes de regressão ao CI. Não foi executado reset ou repair em banco real; o histórico remoto completo não está disponível nesta sessão.
+
+O estado da publicação deve ser registrado na memória quando confirmado. Não interpretar os testes locais como confirmação de deploy. A necessidade de timestamps únicos também consta na [documentação oficial do Supabase](https://supabase.com/docs/guides/deployment/branching/troubleshooting).

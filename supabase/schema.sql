@@ -47,6 +47,12 @@ grant insert, update, delete on public.projects to authenticated;
 grant select on public.site_profile to anon, authenticated;
 grant insert, update, delete on public.site_profile to authenticated;
 
+drop policy if exists "admins can read their authorization" on public.admin_users;
+drop policy if exists "published projects are public" on public.projects;
+drop policy if exists "admins can manage projects" on public.projects;
+drop policy if exists "public can read profile" on public.site_profile;
+drop policy if exists "admins can manage profile" on public.site_profile;
+
 create policy "admins can read their authorization" on public.admin_users for select to authenticated using (user_id = auth.uid());
 create policy "published projects are public" on public.projects for select to anon, authenticated using (is_published = true);
 create policy "admins can manage projects" on public.projects for all to authenticated using (exists (select 1 from public.admin_users where user_id = auth.uid())) with check (exists (select 1 from public.admin_users where user_id = auth.uid()));
@@ -54,13 +60,16 @@ create policy "public can read profile" on public.site_profile for select to ano
 create policy "admins can manage profile" on public.site_profile for all to authenticated using (exists (select 1 from public.admin_users where user_id = auth.uid())) with check (exists (select 1 from public.admin_users where user_id = auth.uid()));
 
 insert into public.site_profile (id, full_name, role, contact_email, github_url)
-values ('main', 'Eliseu Rodrigues Guimarães Costa', 'Engenheiro de software', 'eliseu.guimaraes@rizzonet.com.br', 'https://github.com/enpiricos')
+values ('main', 'Eliseu Rodrigues Guimarães Costa', 'Engenheiro de software', '', 'https://github.com/enpiricos')
 on conflict (id) do nothing;
 
 insert into public.projects (title, eyebrow, description, stack, href, tone, sort_order)
-values
+select seed.title, seed.eyebrow, seed.description, seed.stack, seed.href, seed.tone, seed.sort_order
+from (values
 ('ItaZoo', 'Patrimônio & ciência', 'Portal científico e repositório paleontológico 3D da Bacia de São José de Itaboraí.', 'React · TanStack Start · Three.js', 'https://itazoo.enpiricos.com.br', 'blue', 1),
 ('Monetos', 'Produto financeiro', 'Uma experiência digital para transformar dados financeiros em decisões melhores.', 'React · TypeScript · Supabase', 'https://monetos.enpiricos.com.br', 'black', 2)
+) as seed(title, eyebrow, description, stack, href, tone, sort_order)
+where not exists (select 1 from public.projects p where p.href = seed.href)
 on conflict do nothing;
 
 -- Depois de criar o usuário no Authentication > Users, autorize-o com:

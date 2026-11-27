@@ -1,0 +1,51 @@
+/* Scoped specificity protects sizing from existing list, preview and marquee rules. */
+.technology-icon.technology-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  max-width: 32px;
+  max-height: 32px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--technology-icon-background, #f1f5f9);
+  color: #1e293b;
+  line-height: 0;
+  vertical-align: middle;
+  overflow: hidden;
+}
+
+/* A medium surface keeps both white and black uploaded artwork visible. */
+.technology-icon.technology-icon--image {
+  background: var(--technology-icon-background, #64748b);
+  color: #ffffff;
+}
+
+.technology-icon.technology-icon > .technology-icon__graphic {
+  display: block;
+  flex: 0 0 32px;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  max-width: 32px;
+  max-height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  object-fit: contain;
+  object-position: center;
+  filter: none;
+}
