@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import {
   test, expect, login, MOCK_EMAIL,
-  type RecoveryLink, type SupabaseMock,
+  type RecoveryLink, type SupabaseMock, type MockAuthMethod,
 } from './fixtures/supabase';
 
 const CONFIRMATION = 'Se o e-mail estiver cadastrado, você receberá um link para redefinir a senha.';
@@ -29,8 +29,8 @@ async function freezeClock(page: Page) {
   await page.clock.pauseAt(new Date(now.getTime() + 1000));
 }
 
-async function openVerified(page: Page, mock: SupabaseMock) {
-  const link = mock.createRecoveryLink();
+async function openVerified(page: Page, mock: SupabaseMock, amr: MockAuthMethod = 'otp') {
+  const link = mock.createRecoveryLink({ amr });
   await page.goto(link.url);
   await expect(page.getByRole('heading', { name: 'Definir nova senha', exact: true })).toBeVisible();
   await expect(navigation(page)).toHaveCount(0);
@@ -55,7 +55,7 @@ async function switchSdkSession(page: Page, account: RecoveryLink) {
   const result = await page.evaluate(async tokens => {
     const modulePath = '/src/lib/supabase.ts';
     const { supabase } = await import(modulePath);
-    // Exercise a real SDK SIGNED_IN for a different validated fake account.
+    // Exercise a real SDK SIGNED_IN for a validated fake session.
     const { data, error } = await supabase.auth.setSession(tokens);
     return { userId: data.session?.user.id, error: error?.message ?? null };
   }, { access_token: account.accessToken, refresh_token: account.refreshToken });
@@ -70,6 +70,17 @@ async function expectSdkAccount(page: Page, account: RecoveryLink) {
     return data.session?.user.id;
   });
   expect(userId).toBe(account.user.id);
+}
+
+async function refreshSdkSession(page: Page) {
+  return page.evaluate(async () => {
+    const modulePath = '/src/lib/supabase.ts';
+    const { supabase } = await import(modulePath);
+    const { data, error } = await supabase.auth.refreshSession();
+    const token = data.session?.access_token;
+    const claims = token ? JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) : null;
+    return { error: error?.message ?? null, token, expiresAt: data.session?.expires_at, sessionId: claims?.session_id, methods: claims?.amr.map((entry: { method: string }) => entry.method) };
+  });
 }
 
 async function expectNoUpdateForm(page: Page, mock: SupabaseMock) {
@@ -205,9 +216,9 @@ test('falha de envio exibe toast temporário, preserva e-mail e permite repetir'
   await expectNoUpdateForm(page, mock);
 });
 
-test('callback implicit usa o SDK real: valida sessão, emite PASSWORD_RECOVERY e só então permite salvar', async ({ page, mock }) => {
+test('AMR recovery compatível: SDK valida sessão, emite PASSWORD_RECOVERY e só então permite salvar', async ({ page, mock }) => {
   await installRecoveryProbe(page);
-  const link = mock.createRecoveryLink();
+  const link = mock.createRecoveryLink({ amr: 'recovery' });
   const validation = await holdUserValidation(page, link);
   try {
     await page.goto(link.url);
@@ -435,10 +446,15 @@ test('erro explícito na URL invalida o fluxo mesmo com sessão recovery anterio
   await expect(page.getByRole('button', { name: 'Solicitar novo link', exact: true })).toBeVisible();
 });
 
-test('intenção persistida não autoriza recovery de uma sessão com AMR password', async ({ page, mock }) => {
+test('grant forjado com SID diferente não autoriza sessão com AMR password', async ({ page, mock }) => {
   await login(page);
   // Deliberately forge only the non-secret UX marker, never a session/token.
-  await page.evaluate(() => sessionStorage.setItem('portfolio:password-recovery-pending', 'true'));
+  await page.evaluate(() => {
+    const stored = JSON.parse(localStorage.getItem('sb-portfolio-test-auth-token')!);
+    sessionStorage.setItem('portfolio:password-recovery-pending', JSON.stringify({
+      userId: stored.user.id, sessionId: 'forged-different-session-id', createdAt: Date.now(),
+    }));
+  });
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Link inválido ou expirado', exact: true })).toBeVisible();
   await expectNoUpdateForm(page, mock);
@@ -525,6 +541,102 @@ test('troca de conta entre grant e salvar nunca altera a senha da outra conta', 
   await expect(page.getByRole('heading', { name: 'Link inválido ou expirado', exact: true })).toBeVisible();
   await expectNoUpdateForm(page, mock);
   await expectSdkAccount(page, other);
+});
+
+test('OTP implicit: callback recovery real do SDK aceita AMR otp e permite salvar', async ({ page, mock }) => {
+  // Supabase verifyGet issues models.OTP for implicit email recovery, while
+  // retaining type=recovery in the callback. AMR recovery is not guaranteed.
+  await installRecoveryProbe(page);
+  const link = mock.createRecoveryLink({ amr: 'otp' });
+  const validation = await holdUserValidation(page, link);
+  try {
+    await page.goto(link.url);
+    await validation.pending;
+    await listenToRealSdk(page);
+  } finally {
+    validation.release();
+  }
+  await expect.poll(() => page.evaluate(() => (window as RecoveryWindow).__authRecoveryProbe.events)).toContainEqual({ event: 'PASSWORD_RECOVERY', userId: link.user.id });
+  await expect(page.getByRole('heading', { name: 'Definir nova senha', exact: true })).toBeVisible();
+  await expect(navigation(page)).toHaveCount(0);
+  await fillPasswords(page);
+  await save(page).click();
+  await expect(page.getByRole('heading', { name: 'Senha alterada', exact: true })).toBeVisible();
+  expect(mock.passwordUpdates).toEqual([{ userId: link.user.id, password: NEW_PASSWORD, accessToken: link.accessToken }]);
+  expect(await page.evaluate(() => (window as RecoveryWindow).__authRecoveryProbe.dashboardSeen)).toBe(false);
+});
+
+test('OTP sem callback recovery: sessão existente e SIGNED_IN signup com query não autorizam', async ({ page, mock }) => {
+  const link = mock.createRecoveryLink({ type: 'signup' });
+  await page.goto('/admin');
+  await expect(page.getByRole('heading', { name: 'Bem-vindo de volta.', exact: true })).toBeVisible();
+  await switchSdkSession(page, link);
+  await page.goto('/admin?flow=recovery');
+  await expect(page.getByRole('heading', { name: 'Link inválido ou expirado', exact: true })).toBeVisible();
+  await expectNoUpdateForm(page, mock);
+
+  // verifyGet uses OTP for signup too; valid tokens and a forged query must
+  // still produce SIGNED_IN, never PASSWORD_RECOVERY or a bound grant.
+  await installRecoveryProbe(page);
+  const signup = mock.createRecoveryLink({ type: 'signup' });
+  const validation = await holdUserValidation(page, signup);
+  try {
+    await page.goto(signup.url);
+    await validation.pending;
+    await listenToRealSdk(page);
+  } finally {
+    validation.release();
+  }
+  await expect.poll(() => page.evaluate(() => (window as RecoveryWindow).__authRecoveryProbe.events)).toContainEqual({ event: 'SIGNED_IN', userId: signup.user.id });
+  await expect(page.getByRole('heading', { name: 'Link inválido ou expirado', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => (window as RecoveryWindow).__authRecoveryProbe.events.some(entry => entry.event === 'PASSWORD_RECOVERY'))).toBe(false);
+  expect(await page.evaluate(() => sessionStorage.getItem('portfolio:password-recovery-pending'))).toBeNull();
+  await expectNoUpdateForm(page, mock);
+});
+
+test('OTP refresh: troca JWT e preserva session_id, AMR e grant vinculado ao recarregar', async ({ page, mock }) => {
+  const link = await openVerified(page, mock);
+  const before = await page.evaluate(() => JSON.parse(sessionStorage.getItem('portfolio:password-recovery-pending')!));
+  expect(before).toMatchObject({ userId: link.user.id, sessionId: link.sessionId });
+  expect(typeof before.createdAt).toBe('number');
+  const refreshed = await refreshSdkSession(page);
+  expect(refreshed).toMatchObject({ error: null, sessionId: link.sessionId, methods: ['otp'] });
+  expect(refreshed.token).not.toBe(link.accessToken);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Definir nova senha', exact: true })).toBeVisible();
+  await expect(navigation(page)).toHaveCount(0);
+  await fillPasswords(page);
+  await save(page).click();
+  await expect(page.getByRole('heading', { name: 'Senha alterada', exact: true })).toBeVisible();
+  expect(mock.passwordUpdates).toEqual([{ userId: link.user.id, password: NEW_PASSWORD, accessToken: refreshed.token }]);
+});
+
+test('OTP grant forjado: mesmo usuário com session_id diferente é rejeitado', async ({ page, mock }) => {
+  const link = await openVerified(page, mock);
+  await page.evaluate(({ userId, sessionId }) => {
+    sessionStorage.setItem('portfolio:password-recovery-pending', JSON.stringify({ userId, sessionId, createdAt: Date.now() }));
+  }, { userId: link.user.id, sessionId: `different-${link.sessionId}` });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Link inválido ou expirado', exact: true })).toBeVisible();
+  await expectNoUpdateForm(page, mock);
+  await expectSdkAccount(page, link);
+});
+
+test('OTP grant TTL: a passagem de uma hora invalida prova com usuário e SID corretos', async ({ page, mock }) => {
+  const link = await openVerified(page, mock);
+  const proof = await page.evaluate(() => JSON.parse(sessionStorage.getItem('portfolio:password-recovery-pending')!));
+  expect(proof).toMatchObject({ userId: link.user.id, sessionId: link.sessionId });
+  // Keep the actual Auth session valid for 24h, then advance only browser time.
+  // An invalid screen must result from grant TTL, not an expired access token.
+  const refreshed = await refreshSdkSession(page);
+  expect(refreshed).toMatchObject({ error: null, sessionId: link.sessionId, methods: ['otp'] });
+  const afterOneHour = proof.createdAt + 3_600_000;
+  expect(refreshed.expiresAt).toBeGreaterThan(afterOneHour / 1000);
+  await page.clock.setFixedTime(new Date(afterOneHour));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Link inválido ou expirado', exact: true })).toBeVisible();
+  await expectNoUpdateForm(page, mock);
+  await expectSdkAccount(page, link);
 });
 
 for (const width of [375, 1440]) {

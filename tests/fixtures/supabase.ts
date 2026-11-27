@@ -18,14 +18,15 @@ const user = {
   app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {},
   identities: [], created_at: '2026-01-01T00:00:00Z',
 };
-function session(email = MOCK_EMAIL, tokenId = 'e2e-normal', expiresIn = 86_400, authenticationMethod: 'recovery' | 'password' = 'password', userId = user.id) {
+export type MockAuthMethod = 'recovery' | 'password' | 'otp';
+function session(email = MOCK_EMAIL, tokenId = 'e2e-normal', expiresIn = 86_400, authenticationMethod: MockAuthMethod = 'password', userId = user.id, sessionId = tokenId) {
   // Synthetic JWT accepted by the SDK parser; never signed or sent to a server.
   const jwt = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const now = Math.floor(Date.now() / 1000);
   const expires = now + expiresIn;
-  const amr = [{ method: tokenId.startsWith('e2e-recovery') && authenticationMethod === 'recovery' ? 'recovery' : 'password', timestamp: now }];
+  const amr = [{ method: authenticationMethod, timestamp: now }];
   return {
-    access_token: `${jwt({ alg: 'HS256', typ: 'JWT' })}.${jwt({ sub: userId, aud: 'authenticated', role: 'authenticated', exp: expires, jti: tokenId, amr })}.${Buffer.from('e2e-signature').toString('base64url')}`,
+    access_token: `${jwt({ alg: 'HS256', typ: 'JWT' })}.${jwt({ sub: userId, aud: 'authenticated', role: 'authenticated', iat: now, exp: expires, jti: tokenId, session_id: sessionId, amr })}.${Buffer.from('e2e-signature').toString('base64url')}`,
     refresh_token: tokenId === 'e2e-normal' ? 'e2e-refresh-token' : `${tokenId}-refresh-token`,
     token_type: 'bearer', expires_in: expiresIn,
     expires_at: expires, user: { ...user, id: userId, email },
@@ -33,7 +34,7 @@ function session(email = MOCK_EMAIL, tokenId = 'e2e-normal', expiresIn = 86_400,
 }
 
 type MockSession = ReturnType<typeof session>;
-export type RecoveryLink = { url: string; accessToken: string; refreshToken: string; user: MockSession['user'] };
+export type RecoveryLink = { url: string; accessToken: string; refreshToken: string; sessionId: string; user: MockSession['user'] };
 
 function seed(): Record<Table, Row[]> {
   return {
@@ -55,7 +56,6 @@ export class SupabaseMock {
   private failures: Failure[] = [];
   private authFailures: AuthFailure[] = [];
   private sessions = new Map<string, MockSession>();
-  private recoveryTokens = new Set<string>();
   private lastLoginSession: MockSession | null = null;
   private sequence = 0;
   private expectedBlocks = new Set<string>();
@@ -72,15 +72,15 @@ export class SupabaseMock {
   }
 
   /** Fake callback consumed by the real browser SDK; never injects localStorage or auth events. */
-  createRecoveryLink({ expired = false, email = this.authEmail, userId = user.id, type = 'recovery', amr = type === 'recovery' ? 'recovery' : 'password' }: { expired?: boolean; email?: string; userId?: string; type?: 'recovery' | 'signup'; amr?: 'recovery' | 'password' } = {}): RecoveryLink {
-    const next = session(email, `e2e-recovery-${++this.sequence}`, expired ? -3600 : 3600, amr, userId);
+  createRecoveryLink({ expired = false, email = this.authEmail, userId = user.id, type = 'recovery', amr = 'otp' }: { expired?: boolean; email?: string; userId?: string; type?: 'recovery' | 'signup'; amr?: MockAuthMethod } = {}): RecoveryLink {
+    const tokenId = `e2e-recovery-${++this.sequence}`;
+    const next = session(email, tokenId, expired ? -3600 : 3600, amr, userId);
     this.sessions.set(next.access_token, next);
-    if (amr === 'recovery') this.recoveryTokens.add(next.access_token);
     const hash = new URLSearchParams({
       access_token: next.access_token, refresh_token: next.refresh_token,
       token_type: 'bearer', expires_in: '3600', expires_at: String(next.expires_at), type,
     });
-    return { url: `/admin?flow=recovery#${hash}`, accessToken: next.access_token, refreshToken: next.refresh_token, user: next.user };
+    return { url: `/admin?flow=recovery#${hash}`, accessToken: next.access_token, refreshToken: next.refresh_token, sessionId: tokenId, user: next.user };
   }
 
   private issueLoginSession() {
@@ -141,11 +141,10 @@ export class SupabaseMock {
       if (grant === 'refresh_token') {
         const previous = [...this.sessions.values()].find(entry => entry.refresh_token === (body as Row)?.refresh_token);
         if (!previous || previous.expires_at <= Date.now() / 1000) return json({ code: 'refresh_token_not_found', message: 'Invalid refresh token' }, 400);
-        const recovery = this.recoveryTokens.has(previous.access_token);
-        const tokenId = recovery ? `e2e-recovery-refreshed-${++this.sequence}` : previous.refresh_token === 'e2e-refresh-token' ? 'e2e-normal' : `e2e-refreshed-${++this.sequence}`;
-        const next = session(previous.user.email, tokenId, 86_400, recovery ? 'recovery' : 'password', previous.user.id);
+        const claims = JSON.parse(Buffer.from(previous.access_token.split('.')[1], 'base64url').toString()) as { session_id: string; amr: { method: MockAuthMethod }[] };
+        const tokenId = previous.refresh_token === 'e2e-refresh-token' ? 'e2e-normal' : `e2e-refreshed-${++this.sequence}`;
+        const next = session(previous.user.email, tokenId, 86_400, claims.amr[0].method, previous.user.id, claims.session_id);
         this.sessions.set(next.access_token, next);
-        if (recovery) this.recoveryTokens.add(next.access_token);
         return json(next);
       }
       const credentials = body as Row;
@@ -173,7 +172,7 @@ export class SupabaseMock {
     }
     if (url.pathname === '/auth/v1/logout' && method === 'POST') {
       const token = authorization?.replace(/^Bearer\s+/i, '');
-      if (token) { this.sessions.delete(token); this.recoveryTokens.delete(token); }
+      if (token) this.sessions.delete(token);
       this.lastLoginSession = null;
       return json({});
     }

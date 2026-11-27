@@ -1,21 +1,41 @@
 import type { Session } from "@supabase/supabase-js";
 
 const intentKey = "portfolio:password-recovery-pending";
-export function recoveryPending() {
-  try { return sessionStorage.getItem(intentKey) === "true"; } catch { return false; }
+function sessionClaims(session: Session) {
+  const encoded = session.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  return JSON.parse(atob(encoded));
 }
-export function setRecoveryPending(pending: boolean) {
+/** A marker only chooses the screen; resuming requires the same verified Auth session. */
+export function recoveryPending(session?: Session) {
   try {
-    if (pending) sessionStorage.setItem(intentKey, "true");
-    else sessionStorage.removeItem(intentKey);
+    const raw = sessionStorage.getItem(intentKey);
+    if (!session) return raw !== null;
+    if (!raw) return false;
+    const intent = JSON.parse(raw);
+    const claims = sessionClaims(session);
+    return typeof intent.sessionId === "string" && intent.sessionId.length > 0
+      && intent.userId === session.user.id && intent.sessionId === claims.session_id
+      && typeof intent.createdAt === "number" && intent.createdAt <= Date.now()
+      && Date.now() - intent.createdAt < 60 * 60 * 1000;
+  } catch { return false; }
+}
+export function setRecoveryPending(pending: boolean, session?: Session) {
+  try {
+    if (!pending || !session) return sessionStorage.removeItem(intentKey);
+    const claims = sessionClaims(session);
+    if (typeof claims.session_id !== "string" || !claims.session_id) return sessionStorage.removeItem(intentKey);
+    sessionStorage.setItem(intentKey, JSON.stringify({
+      userId: session.user.id, sessionId: claims.session_id, createdAt: Date.now(),
+    }));
   } catch { /* Blocked storage must never create a recovery grant. */ }
 }
 /** Inspect only a token already validated by Auth/getUser; decoding is not verification. */
 export function hasRecoveryMethod(session: Session) {
   try {
-    const encoded = session.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const claims = JSON.parse(atob(encoded));
-    return Array.isArray(claims.amr) && claims.amr.some((entry: { method?: string }) => entry.method === "recovery");
+    const claims = sessionClaims(session);
+    // Supabase GET /verify issues OTP sessions for implicit recovery links.
+    // The PASSWORD_RECOVERY event + bound marker establish the UX flow, not AMR alone.
+    return Array.isArray(claims.amr) && claims.amr.some((entry: { method?: string }) => entry.method === "recovery" || entry.method === "otp");
   } catch { return false; }
 }
 /** URL/storage markers choose a screen only; they never grant password changes. */

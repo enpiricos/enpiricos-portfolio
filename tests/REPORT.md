@@ -2,12 +2,24 @@
 
 ## Adendo: recuperação de senha no site e seção de projetos
 
+### Correção posterior: compatibilidade com OTP implícito
+
+O fluxo implícito oficial de Supabase Auth `GET /verify` emite AMR `otp` também para `type=recovery`. Os testes anteriores assumiam exclusivamente `recovery`, portanto os 74 aprovados não cobriam esse retorno real. A fixture agora inclui `session_id`, preserva-o no refresh e usa OTP por padrão para os links; há um caso explícito para a alternativa `recovery`.
+
+O frontend aceita ambos os métodos apenas no contexto de recuperação iniciado por callback validado. Para retomada, exige mesmo usuário/SID, prazo de uma hora não renovado pelo reload e `getUser` bem-sucedido. Continuam as checagens de sessão e o cliente efêmero para gravar a senha da conta correta. Seis cenários focados passaram localmente (`otp-current-proof-report.json`), incluindo a aceitação e gravação com OTP. O teste inicial que registrou a rejeição teve HMR durante a alteração; não é uma reprodução anterior isolada.
+
+O foco ampliado passou **14/14** (`auth-otp-focused-final-report.json`, aproximadamente 40s): inclui signup/SIGNED_IN com OTP sem conceder recovery, SID divergente no mesmo usuário, refresh com JWT diferente e SID preservado, prazo de uma hora e alternativa AMR `recovery`. Build, compilação dos testes e revisão estática sem novos erros.
+
+Fonte primária verificada: [Supabase Auth verify.go](https://github.com/supabase/auth/blob/master/internal/api/verify.go).
+
+**Confirmação integral posterior em CI:** [GitHub Actions, run 46054918283](https://github.com/enpiricos/enpiricos-portfolio/actions/runs/46054918283/job/140694947273), commit `eca380efdb949ca139d55afff30b9b54c018b287`: instalação congelada, build, banco e **74/74 cenários E2E aprovados** em uma única execução (2,3min). Log verificado em 27/11/2026 às 19:14 UTC. Supabase Preview passou; Vercel falhou e os logs privados ainda são necessários. Aprovação do CI não equivale a publicação.
+
 - Build TypeScript/Vite e compilação dos testes aprovados; três testes PGlite aprovados (14 asserções), incluindo preservação do novo controle global de projetos em reexecuções.
 - Recuperação: 26/27 cenários aprovados na execução ampliada; o cenário restante detectou uma corrida real ao recarregar enquanto `getUser` estava pendente. A consulta de papel administrativo concluía antes e liberava o timeout de URL inválida. Corrigido para aguardar a validação Auth; reteste específico aprovado. Não equivale a uma única execução integral com 27 aprovados.
 - O SDK real processa callbacks fictícios e todas as chamadas Auth são interceptadas. Inclui envio sem login, resposta genérica para endereço desconhecido, intervalo de reenvio, link inválido/expirado, confirmação/mínimo de senha, falhas com preservação do formulário, retomada validada e trocas de conta. Cliente efêmero impede que o PUT use a identidade de outra aba.
 - Telas de solicitação e nova senha verificadas em 375 e 1440px, sem rolagem horizontal; capturas ficam em arquivos ignorados.
-- Regressões: 41/47 aprovadas, incluindo os sete cenários da seção de projetos. Os seis cenários restantes excederam o orçamento global durante execução concorrente no Windows e foram encaminhados a reteste serial. O login/restauração/logout já passou em reteste. O prazo global padrão foi ampliado de 30 para 60s, sem alterar os 5s das asserções.
-- Evidências locais: `tests/.artifacts/auth-recovery-4181-report.json`, `auth-recovery-4181-refresh-retest-report.json`, `recovery-release-regressions-report.json` e `recovery-release-timeouts-retest-report.json`. A última execução estava em andamento ao registrar este adendo; a memória registra a confirmação posterior do CI/deploy.
+- Regressões: 41/47 aprovadas, incluindo os sete cenários da seção de projetos. Os seis cenários restantes excederam o orçamento global durante execução concorrente no Windows e passaram no reteste serial (6/6, aproximadamente 2,4min). O prazo global padrão foi ampliado de 30 para 60s, sem alterar os 5s das asserções. Os 74 cenários foram validados em rodadas separadas; não houve uma única execução integral local com 74 aprovados.
+- Evidências locais: `tests/.artifacts/auth-recovery-4181-report.json`, `auth-recovery-4181-refresh-retest-report.json`, `auth-recovery-4181-visual-final-report.json`, `recovery-release-regressions-report.json` e `recovery-release-timeouts-retest-report.json`. A memória registra separadamente o estado do CI/deploy.
 - Não houve envio de e-mail real nem mudança da senha de qualquer conta real nos testes. A configuração SMTP salva pelo usuário ainda precisa de teste de entrega pelo próprio site.
 
 ## Validação anterior de ícones e conteúdo

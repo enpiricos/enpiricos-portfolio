@@ -9,9 +9,15 @@ confirmação e mínimo de 12 caracteres. Não há cadastro público nem criaç�
 administradores por esse fluxo.
 
 Parâmetros da URL e o marcador de retomada do formulário não concedem acesso.
-A aplicação exige uma sessão validada e o método de autenticação `recovery`
-no token; na retomada, confirma a sessão com `getUser` antes de abrir o editor.
+A aplicação exige o callback `PASSWORD_RECOVERY` validado pelo SDK. No fluxo
+implícito, o Supabase emite uma sessão com método `otp`; outros fluxos podem
+usar `recovery`. Exigir somente `recovery` rejeita links válidos. Na retomada,
+confirma a sessão com `getUser` e compara usuário e `session_id` com o registro
+do callback, válido por até uma hora, antes de abrir o editor. A URL sozinha
+não cria esse registro. Ele não contém access token, refresh token ou senha.
 Nenhuma senha ou token de recuperação é escrito na memória do projeto.
+
+Referência de compatibilidade: [implementação oficial de verify](https://github.com/supabase/auth/blob/master/internal/api/verify.go).
 
 O usuário não precisa acessar o dashboard do Supabase para recuperar a conta.
 A solicitação e a definição da senha acontecem no próprio site. O provedor é

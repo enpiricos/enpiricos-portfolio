@@ -660,7 +660,7 @@ export default function AdminApp() {
         if (live) {
           if (error) notify(error.message, true);
           const revision = authRevision.current;
-          if (recoveryPending() && !recoveryError.current && data.session && hasRecoveryMethod(data.session)) {
+          if (!recoveryError.current && data.session && recoveryPending(data.session) && hasRecoveryMethod(data.session)) {
             recoveryValidation.current = true;
             const validated = await supabase!.auth.getUser(data.session.access_token);
             recoveryValidation.current = false;
@@ -672,7 +672,6 @@ export default function AdminApp() {
             }
             if (!validated.error && validated.data.user?.id === data.session.user.id) {
               recoveryGrant.current = validated.data.user.id;
-              setRecoveryPending(true);
               setRecoveryMode("verified");
               clearRecoveryUrl();
             } else {
@@ -696,13 +695,13 @@ export default function AdminApp() {
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
       if (live) {
         if (event !== "INITIAL_SESSION") authRevision.current += 1;
-        if (recoveryGrant.current && (!next || next.user.id !== recoveryGrant.current || !hasRecoveryMethod(next))) {
+        if (recoveryGrant.current && (!next || next.user.id !== recoveryGrant.current || !recoveryPending(next) || !hasRecoveryMethod(next))) {
           recoveryGrant.current = null;
           setRecoveryPending(false);
           setRecoveryMode(current => current === "verified" || current === "checking" ? "invalid" : current);
         }
         if (event === "PASSWORD_RECOVERY" && next && hasRecoveryMethod(next)) {
-          setRecoveryPending(true);
+          setRecoveryPending(true, next);
           recoveryGrant.current = next.user.id;
           setRecoveryMode("verified");
           setPassword("");
@@ -829,7 +828,7 @@ export default function AdminApp() {
   }
   function saveRecoveredPassword(nextPassword: string) {
     return run(async () => {
-      if (!supabase || recoveryMode !== "verified" || !session || !hasRecoveryMethod(session) || recoveryGrant.current !== session.user.id) {
+      if (!supabase || recoveryMode !== "verified" || !session || !recoveryPending(session) || !hasRecoveryMethod(session) || recoveryGrant.current !== session.user.id) {
         setRecoveryMode("invalid");
         throw new Error("Valide um novo link enviado ao seu e-mail antes de alterar a senha.");
       }

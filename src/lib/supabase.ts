@@ -10,7 +10,7 @@ export const supabase = supabaseConfigured ? createClient(url!, anonKey!) : null
 
 // Register before React mounts so a fast Auth callback cannot lose its event.
 supabase?.auth.onAuthStateChange((event, session) => {
-  if (event === "PASSWORD_RECOVERY" && session && hasRecoveryMethod(session)) setRecoveryPending(true);
+  if (event === "PASSWORD_RECOVERY" && session && hasRecoveryMethod(session)) setRecoveryPending(true, session);
   if (event === "SIGNED_OUT") setRecoveryPending(false);
 });
 
