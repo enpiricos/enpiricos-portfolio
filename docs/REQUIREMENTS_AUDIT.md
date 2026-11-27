@@ -27,7 +27,9 @@ O usuário precisou repetir os mesmos pedidos sem ver o resultado: seletores e c
 | Estado por extenso | Tratamento especial apenas de GO | Mapeamento das 27 UFs e frase “De Goiás para o mundo!” |
 | Logo de projeto | Campo perdido ao abrir editor e consulta pública incompleta | Upload/remoção, preservação no rascunho e renderização na lista e cartão público |
 | Ocultar todos os projetos | Resultado vazio mantinha exemplos | Coleção vazia permanece vazia |
-| Versão real do build | Texto estático ou somente hash sem distinguir recompilações | Versão + SHA + data UTC da compilação no admin/login/site e manifesto build-info.json |
+| Build real e compacto | Versão semântica/data ocupavam várias linhas | Somente número de build e SHA de sete caracteres no admin/login/site; detalhes completos restritos ao manifesto build-info.json |
+| Ícones sem fundos pretos | Fundo escuro calculado pela luminância da marca e fundo cinza das imagens | Invólucros transparentes no componente compartilhado; contraste na silhueta sem placas, preservando cores, paths e contain |
+| Categoria por select | Campos livres nos dois modais | Selects de Conhecimentos e Projetos com opções sugeridas e cadastradas; preservação de valores legados personalizados/vazios |
 | Não quebrar deploy | Dependências e declarações ausentes no Git | Dependências/lockfile incluídos; build e suíte de regressão no CI |
 | Erro vermelho Supabase Preview no GitHub | Cinco arquivos compartilhavam a versão 20261120; check remoto registra conflito schema_migrations_pkey | Preservada a primeira versão histórica; quatro versões únicas em ordem de dependência; bootstrap de tabelas para Preview vazio e teste de histórico |
 | Memória local | Pedido havia sido ignorado | AGENTS.md exige leitura e atualização de PROJECT_MEMORY.md |

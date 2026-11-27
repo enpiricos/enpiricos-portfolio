@@ -26,5 +26,5 @@
 .project-public-logo,.project-public-mark { align-items:center; display:flex; flex:none; height:56px; justify-content:center; width:56px; }.project-public-logo { object-fit:contain; }.project-public-mark { border:1px solid currentColor; border-radius:8px; }
 .project-title { gap:16px; }.project-title h3 { flex:1; min-width:0; overflow-wrap:anywhere; }.project-title > svg { flex:none; }
 .site-shell .socials { flex-wrap:wrap; gap:10px; }.site-shell .socials a { justify-content:center; min-height:44px; min-width:44px; }.site-shell .socials svg { height:26px; width:26px; }
-.site-shell .build-version { display:inline-block; font-size:11px; line-height:1.5; overflow-wrap:anywhere; text-transform:none; }
+.site-shell .build-version { display:inline-block; font-size:11px; line-height:1.5; white-space:nowrap; text-transform:none; }
 @media (max-width:780px) { .project-title { gap:12px; }.project-public-logo,.project-public-mark { height:44px; width:44px; } }

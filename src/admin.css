@@ -76,22 +76,22 @@
   display: flex;
   gap: 6px;
   align-items: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 .logout-row > button { flex: none; }
-.logout-row > .build-version { flex: 1; min-width: 0; }
+.logout-row > .build-version { flex: 0 0 100%; padding-left: 12px; }
 .build-version {
   display: block;
   font:
     11px "DM Mono",
     monospace;
   color: #697586;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   line-height: 1.6;
 }
 .admin-sidebar .build-version {
   color: #b2b9c5;
-  max-width: 145px;
+  max-width: 100%;
 }
 .login-card .build-version,
 .setup-page .build-version {
@@ -803,7 +803,7 @@ button:disabled {
     justify-content: end;
   }
   .admin-sidebar .build-version {
-    max-width: 160px;
+    max-width: 100%;
     font-size: 10px;
   }
   .admin-main {

@@ -49,14 +49,38 @@ test("as 27 UFs são expandidas na identidade pública", async ({ page, mock }) 
 test("versão identifica o mesmo build no site, login e todas as áreas do admin", async ({ page }) => {
   await publicReady(page);
   const version = (await page.locator(".build-version").innerText()).replace(/^build\s+/i, "");
-  expect(version).toMatch(/1\.0\.0 · (?:[a-f0-9]{7}|local) · \d{4}-\d\d-\d\dT/);
+  expect(version).toMatch(/^\d+ · (?:[a-f0-9]{7}|local)$/);
+  await expect(page.locator(".build-version")).not.toContainText(/1\.0\.0|\d{4}-\d\d-\d\dT/);
   await page.goto("/admin/");
   await expect(page.locator(".build-version")).toContainText(version);
   await login(page);
   for (const tab of ["Projetos", "Empresa", "Desenvolvedor", "Textos do site", "Conhecimentos"]) {
     await page.getByRole("button", { name: tab, exact: true }).click();
     await expect(page.locator(".logout-row .build-version")).toContainText(version);
+    const badge = page.locator(".logout-row .build-version");
+    await expect(badge).toHaveCSS("white-space", "nowrap");
+    expect(await badge.evaluate(element => element.getBoundingClientRect().right <= element.closest("aside")!.getBoundingClientRect().right)).toBe(true);
   }
+});
+
+test("build compacto não quebra linha nem ultrapassa a tela de 375px", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  await publicReady(page);
+  const label = await page.locator(".build-version").innerText();
+  expect(label).toMatch(/^Build \d+ · (?:[a-f0-9]{7}|local)$/);
+  await page.goto("/admin");
+  await expect(page.locator(".build-version")).toHaveText(label);
+  await login(page);
+  const badge = page.locator(".logout-row .build-version");
+  await expect(badge).toHaveText(label);
+  const geometry = await badge.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    return { left: box.left, right: box.right, height: box.height, lineHeight: parseFloat(getComputedStyle(element).lineHeight), viewport: document.documentElement.clientWidth };
+  });
+  expect(geometry.left).toBeGreaterThanOrEqual(0);
+  expect(geometry.right).toBeLessThanOrEqual(geometry.viewport);
+  expect(geometry.height).toBeLessThanOrEqual(geometry.lineHeight + 1);
+  await page.screenshot({ path: testInfo.outputPath("compact-build-375.png"), fullPage: true });
 });
 
 test("ordem de criação prevalece sobre sort_order legado no admin e no site", async ({ page, mock }) => {

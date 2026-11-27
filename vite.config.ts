@@ -41,7 +41,13 @@ export default defineConfig(({ mode }) => {
     readFileSync(new URL("./package.json", import.meta.url), "utf8"),
   );
   const builtAt = new Date().toISOString();
-  const buildVersion = `${version} · ${commit.slice(0, 7) || "local"} · ${builtAt}`;
+  const configuredBuildNumber = process.env.APP_BUILD_NUMBER;
+  // Numeric identity created by this build; a CI counter can override it.
+  const buildNumber = configuredBuildNumber && /^\d+$/.test(configuredBuildNumber)
+    ? configuredBuildNumber
+    : String(Math.floor(Date.parse(builtAt) / 1000));
+  const shortCommit = commit.slice(0, 7) || "local";
+  const buildVersion = `${buildNumber} · ${shortCommit}`;
 
   return {
     plugins: [
@@ -56,6 +62,8 @@ export default defineConfig(({ mode }) => {
               version,
               commit: commit || null,
               builtAt,
+              buildNumber,
+              shortCommit,
               buildVersion,
             }),
           });
@@ -65,7 +73,8 @@ export default defineConfig(({ mode }) => {
     define: {
       "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(supabaseUrl),
       "import.meta.env.VITE_SUPABASE_ANON_KEY": JSON.stringify(supabaseAnonKey),
-      __APP_VERSION__: JSON.stringify(buildVersion),
+      __APP_BUILD_NUMBER__: JSON.stringify(buildNumber),
+      __APP_COMMIT_SHORT__: JSON.stringify(shortCommit),
     },
   };
 });

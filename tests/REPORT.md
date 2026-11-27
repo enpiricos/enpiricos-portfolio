@@ -10,6 +10,8 @@ O frontend aceita ambos os métodos apenas no contexto de recuperação iniciado
 
 O foco ampliado passou **14/14** (`auth-otp-focused-final-report.json`, aproximadamente 40s): inclui signup/SIGNED_IN com OTP sem conceder recovery, SID divergente no mesmo usuário, refresh com JWT diferente e SID preservado, prazo de uma hora e alternativa AMR `recovery`. Build, compilação dos testes e revisão estática sem novos erros.
 
+Correção publicada no commit `bf7aee74f1d970170db42e018a1aa617d5fefda4`: Vercel sucesso; manifesto do domínio principal e do alias confirma SHA e builtAt `2026-11-27T19:42:14.318Z`. Verify/Supabase Preview desse novo commit ainda estavam em andamento. A confirmação do fluxo real com link novo depende do usuário; os testes não enviaram e-mail real nem alteraram a conta dele.
+
 Fonte primária verificada: [Supabase Auth verify.go](https://github.com/supabase/auth/blob/master/internal/api/verify.go).
 
 **Confirmação integral posterior em CI:** [GitHub Actions, run 46054918283](https://github.com/enpiricos/enpiricos-portfolio/actions/runs/46054918283/job/140694947273), commit `eca380efdb949ca139d55afff30b9b54c018b287`: instalação congelada, build, banco e **74/74 cenários E2E aprovados** em uma única execução (2,3min). Log verificado em 27/11/2026 às 19:14 UTC. Supabase Preview passou; Vercel falhou e os logs privados ainda são necessários. Aprovação do CI não equivale a publicação.
@@ -84,3 +86,13 @@ real ou banco real foi usado durante a execução dos testes. Este relatório n�
 A infraestrutura de testes fica em [tests/](./) e na
 [configuração Playwright](../playwright.config.ts). Os cenários de identidade e
 recuperação adicionados durante a correção foram incluídos na validação.
+
+## Ícones transparentes, categorias e build compacto — 27/11/2026
+
+- Build TypeScript/Vite e checagem TypeScript dos testes aprovados. Diagnósticos do editor sem erros nos componentes alterados.
+- Categorias: seis cenários aprovados em 1,1 min, porta 4185. Cobrem os dois selects, criação/defaults, gravação/reload, valores antigos personalizados/vazios e opções já cadastradas sem duplicatas. O teste isola o websocket local de HMR para impedir recarga do formulário por gravações concorrentes de artefatos.
+- Ícones: quatro cenários aprovados na rodada final em 63,3s, porta 4186, um worker. Seletor, prévia, listagem e faixa em 375/1440 px; fundos transparentes, paths/cores originais, contraste das marcas claras, upload realmente decodificado e contain. Evidência local: [verified-report.json](./.artifacts/icon-surfaces-4186/verified-report.json).
+- Build: dois cenários focados aprovados, verificando identidade comum no site/login/todas as abas do admin e layout sem quebra/overflow em 375 px. Formato estrito: número de build e SHA de sete caracteres, sem versão semântica nem data.
+- Capturas de ícones no seletor/listagem mobile e build mobile revisadas visualmente. Rodadas iniciais dos testes novos exigiram corrigir uma asserção de cor do Bun e isolar recargas HMR; resultados finais acima não representam uma única execução integral de toda a suíte.
+- Regressão de logo de projeto com o novo select: upload, salvar, listagem, editor, reload, público e remoção aprovados em 13,5s (16,7s total), porta 4187. Capturas desktop do seletor e da faixa também revisadas visualmente.
+- Auth, REST e storage continuam simulados; nenhum dado ou credencial real utilizado nesses testes. Publicação desta alteração ainda depende da confirmação do novo SHA no manifesto remoto.

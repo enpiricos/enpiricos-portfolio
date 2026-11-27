@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import {
   Boxes, Braces, CircleHelp, Cloud, Code2, Cpu, Database, GitBranch,
   Globe, ImageOff, Layers, LayoutDashboard, Monitor, Server,
@@ -102,14 +102,14 @@ const aliases: Record<string, string> = {
   tailwind: "Tailwind CSS", dotnet: ".NET", golang: "Go", code: "Code2",
 };
 
-// Pick the surface with greater contrast while preserving the official brand color.
-function brandBackground(hex: string): string {
+// Outline pale artwork itself instead of adding a contrasting rectangular tile.
+function brandNeedsOutline(hex: string): boolean {
   const channels = hex.match(/.{2}/g)!.map((channel) => {
     const value = parseInt(channel, 16) / 255;
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   });
   const luminance = channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
-  return luminance > 0.179 ? "#111827" : "#ffffff";
+  return 1.05 / (luminance + 0.05) < 2;
 }
 
 /** URL takes precedence; missing/unknown names render an explicit help icon. */
@@ -128,14 +128,10 @@ export function TechnologyIcon({ name, url, label }: TechnologyIconProps) {
   const brand = canonical && Object.hasOwn(brandIcons, canonical) ? brandIcons[canonical] : undefined;
   const Icon = canonical && Object.hasOwn(interfaceIcons, canonical) ? interfaceIcons[canonical] : CircleHelp;
   const description = canonical ? accessibleLabel : `${accessibleLabel}: ícone não encontrado`;
-  const style = brand ? {
-    "--technology-icon-background": brandBackground(brand.hex),
-  } as CSSProperties : undefined;
-
   return (
-    <span className="technology-icon" role="img" aria-label={description} title={description} style={style}>
+    <span className="technology-icon" role="img" aria-label={description} title={description}>
       {brand ? (
-        <svg className="technology-icon__graphic" viewBox="0 0 24 24" width={32} height={32} aria-hidden="true" focusable="false">
+        <svg className={`technology-icon__graphic${brandNeedsOutline(brand.hex) ? " technology-icon__graphic--outlined" : ""}`} viewBox="0 0 24 24" width={32} height={32} aria-hidden="true" focusable="false">
           <path fill={`#${brand.hex}`} d={brand.path} />
         </svg>
       ) : <Icon className="technology-icon__graphic" size={32} aria-hidden="true" focusable="false" />}
@@ -146,12 +142,8 @@ export function TechnologyIcon({ name, url, label }: TechnologyIconProps) {
 function TechnologyImage({ source, label }: { source: string; label: string }) {
   const [failed, setFailed] = useState(false);
   const description = failed ? `${label}: imagem indisponível` : label;
-  const style = !failed && source === oracleLogo
-    ? { "--technology-icon-background": "#ffffff" } as CSSProperties
-    : undefined;
-
   return (
-    <span className="technology-icon technology-icon--image" role="img" aria-label={description} title={description} style={style}>
+    <span className="technology-icon technology-icon--image" role="img" aria-label={description} title={description}>
       {failed ? (
         <ImageOff className="technology-icon__graphic" size={32} aria-hidden="true" focusable="false" />
       ) : (

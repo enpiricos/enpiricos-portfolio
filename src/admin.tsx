@@ -49,6 +49,7 @@ import {
   faYoutube,
 } from "@fortawesome/free-brands-svg-icons";
 import { TechnologyIcon, technologyIcons } from "./components/TechnologyIcon";
+import { BuildVersion } from "./components/BuildVersion";
 import { supabase, supabaseConfigured, updateRecoveryPassword } from "./lib/supabase";
 import { formatCnpj, formatPhone, formatCep, states } from "./lib/formats";
 import { clearRecoveryUrl, hasRecoveryCallback, hasRecoveryError, hasRecoveryMethod, recoveryPending, setRecoveryPending } from "./lib/authRecovery";
@@ -122,9 +123,20 @@ type Content = {
 };
 type Tab = "projects" | "company" | "developer" | "content" | "tools";
 type Notice = { id: number; text: string; error: boolean };
+const projectCategories = [
+  "Aplicação", "Web", "Mobile", "API", "Automação", "Dados e IA", "Outros",
+];
+const toolCategories = [
+  "Ferramenta", "Frontend", "Backend", "Banco de dados", "DevOps", "Design",
+  "Linguagem", "Framework", "Outros",
+];
+function categoryOptions(defaults: string[], existing: string[], current: string) {
+  // Keep exact saved values, including blank or custom legacy categories.
+  return [...new Set([...defaults, ...existing, current])];
+}
 const emptyProject: Omit<Project, "id"> = {
   title: "",
-  eyebrow: "",
+  eyebrow: projectCategories[0],
   description: "",
   stack: "",
   href: "",
@@ -135,7 +147,7 @@ const emptyProject: Omit<Project, "id"> = {
 };
 const emptyTool: Omit<Tool, "id"> = {
   name: "",
-  category: "Ferramenta",
+  category: toolCategories[0],
   icon: "",
   icon_name: "Code2",
   icon_url: "",
@@ -441,16 +453,6 @@ function Toast({
       </button>
     </div>
   ) : null;
-}
-function BuildVersion() {
-  return (
-    <span
-      className="build-version"
-      title="Identificador do código e da compilação"
-    >
-      Build {__APP_VERSION__}
-    </span>
-  );
 }
 function ImageUpload({
   label,
@@ -1513,7 +1515,7 @@ export default function AdminApp() {
                       />
                     </Field>
                     <Field name="category" label="Categoria">
-                      <input
+                      <select
                         value={projectForm.eyebrow}
                         onChange={(e) =>
                           setProjectForm({
@@ -1521,8 +1523,11 @@ export default function AdminApp() {
                             eyebrow: e.target.value,
                           })
                         }
-                        required
-                      />
+                      >
+                        {categoryOptions(projectCategories, projects.map((project) => project.eyebrow), projectForm.eyebrow).map((category) => (
+                          <option key={category} value={category}>{category || "Sem categoria"}</option>
+                        ))}
+                      </select>
                     </Field>
                   </div>
                   <Field name="description" label="Descrição">
@@ -1616,12 +1621,16 @@ export default function AdminApp() {
                       />
                     </Field>
                     <Field name="category" label="Categoria">
-                      <input
+                      <select
                         value={toolForm.category}
                         onChange={(e) =>
                           setToolForm({ ...toolForm, category: e.target.value })
                         }
-                      />
+                      >
+                        {categoryOptions(toolCategories, tools.map((tool) => tool.category), toolForm.category).map((category) => (
+                          <option key={category} value={category}>{category || "Sem categoria"}</option>
+                        ))}
+                      </select>
                     </Field>
                   </div>
                   <IconPicker

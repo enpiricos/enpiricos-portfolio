@@ -22,7 +22,7 @@ test('logo de projeto: upload, salvar, listagem, editor, reload e público', asy
   await page.getByRole('button', { name: 'Novo projeto', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Título', { exact: true }).fill('Projeto com logo E2E');
-  await dialog.getByLabel('Categoria', { exact: true }).fill('Web');
+  await dialog.getByRole('combobox', { name: 'Categoria', exact: true }).selectOption('Web');
   await dialog.getByLabel('Descrição', { exact: true }).fill('Projeto criado com um SVG em storage simulado.');
   await dialog.getByLabel('Tecnologias', { exact: true }).fill('Vite');
   await dialog.getByLabel('Link do projeto', { exact: true }).fill('https://example.test/logo');

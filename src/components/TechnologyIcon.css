@@ -16,17 +16,11 @@
   gap: 0;
   border: 0;
   border-radius: 4px;
-  background: var(--technology-icon-background, #f1f5f9);
+  background: transparent;
   color: #1e293b;
   line-height: 0;
   vertical-align: middle;
-  overflow: hidden;
-}
-
-/* A medium surface keeps both white and black uploaded artwork visible. */
-.technology-icon.technology-icon--image {
-  background: var(--technology-icon-background, #64748b);
-  color: #ffffff;
+  overflow: visible;
 }
 
 .technology-icon.technology-icon > .technology-icon__graphic {
@@ -48,4 +42,20 @@
   object-fit: contain;
   object-position: center;
   filter: none;
+}
+
+/* Preserve the brand fill; only its silhouette needs contrast on pale surfaces. */
+.technology-icon.technology-icon > .technology-icon__graphic--outlined {
+  overflow: visible;
+}
+.technology-icon__graphic--outlined > path {
+  stroke: #64748b;
+  stroke-width: 0.45;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+}
+
+/* Transparent uploaded logos keep their original colors and aspect ratio. */
+.technology-icon.technology-icon--image > img.technology-icon__graphic {
+  filter: drop-shadow(0 0 0.6px #64748b);
 }

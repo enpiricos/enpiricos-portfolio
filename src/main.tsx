@@ -26,6 +26,7 @@ import AdminApp from "./admin";
 import { supabase } from "./lib/supabase";
 import { hasRecoveryCallback } from "./lib/authRecovery";
 import { TechnologyIcon } from "./components/TechnologyIcon";
+import { BuildVersion } from "./components/BuildVersion";
 
 type Project = {
   number: string;
@@ -537,7 +538,7 @@ function App() {
         <span>© 2026 enpiricos</span>
         <span>
           Feito com curiosidade e código.{" "}
-          <small className="build-version">build {__APP_VERSION__}</small>
+          <BuildVersion />
         </span>
         <div className="socials">
           {socials.map((social) => (
