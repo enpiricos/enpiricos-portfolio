@@ -45,3 +45,7 @@ As correções de interface não alteram automaticamente as políticas de acesso
 - Adicionados testes de regressão ao CI. Não foi executado reset ou repair em banco real; o histórico remoto completo não está disponível nesta sessão.
 
 O estado da publicação deve ser registrado na memória quando confirmado. Não interpretar os testes locais como confirmação de deploy. A necessidade de timestamps únicos também consta na [documentação oficial do Supabase](https://supabase.com/docs/guides/deployment/branching/troubleshooting).
+
+## Publicação bloqueada
+
+O código está no commit local `e8e9fd7`. A tentativa de push foi recusada por falta de autenticação no Git do Windows (`unable to get password from user`); não houve confirmação de envio ou novo deploy. Depois de autenticar, enviar `main` sem force e conferir os checks e o manifesto do build. Não reaplicar todas as migrations nem executar repair/reset indiscriminadamente.
