@@ -7,6 +7,7 @@ const sql = async (path: string) =>
   readFile(new URL("../supabase/" + path, import.meta.url), "utf8");
 const upgrade = "migrations/20261120_portfolio_admin_upgrade.sql";
 const separate = "migrations/20261121000100_separate_company_developer.sql";
+const sectionVisibility = "migrations/20261127000100_project_section_visibility.sql";
 async function database() {
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(`
@@ -32,6 +33,7 @@ test("migrations têm versões únicas e sequência de dependências válida", a
     "20261121000200_tool_icons.sql",
     "20261121000300_project_logos.sql",
     "20261121000400_remove_fixed_hero_kicker.sql",
+    "20261127000100_project_section_visibility.sql",
   ]);
 });
 
@@ -50,10 +52,13 @@ test("inicialização e reexecução das migrations não apagam perfis nem dupli
     expect(
       (await db.query("select hero_title from site_content")).rows,
     ).toEqual([{ hero_title: "Título original" }]);
+    await db.exec(await sql(sectionVisibility));
+    expect((await db.query("select show_projects from site_content")).rows).toEqual([{ show_projects: true }]);
     await db.exec(`
       update developer_profile set full_name='Perfil salvo no admin', phone='(62) 98888-7777';
       update company_profile set legal_name='Empresa atual', cnpj='54.170.052/0001-35', state='GO';
-      update site_content set hero_title='Título salvo no admin', contact_text='Texto atual', hero_kicker='Engenheiro de software com foco em produtos';
+      update site_content set show_projects=false, hero_title='Título salvo no admin', contact_text='Texto atual', hero_kicker='Engenheiro de software com foco em produtos';
+      update projects set is_published=false where id=(select id from projects order by id limit 1);
     `);
     const tables = [
       "projects",
@@ -73,6 +78,7 @@ test("inicialização e reexecução das migrations não apagam perfis nem dupli
       await db.exec(await sql("migrations/20261121000200_tool_icons.sql"));
       await db.exec(await sql("migrations/20261121000300_project_logos.sql"));
       await db.exec(await sql("migrations/20261121000400_remove_fixed_hero_kicker.sql"));
+      await db.exec(await sql(sectionVisibility));
     }
     const after = await Promise.all(
       tables.map((table) =>
@@ -86,6 +92,7 @@ test("inicialização e reexecução das migrations não apagam perfis nem dupli
     expect(after.map((result) => result.rows)).toEqual(
       before.map((result) => result.rows),
     );
+    expect((await db.query("select show_projects from site_content")).rows).toEqual([{ show_projects: false }]);
     await db.exec("update site_content set hero_kicker='Engenheiro de software · Rio de Janeiro'");
     await db.exec(await sql("migrations/20261121000400_remove_fixed_hero_kicker.sql"));
     expect((await db.query("select hero_kicker from site_content")).rows).toEqual([{ hero_kicker: "" }]);
@@ -104,7 +111,10 @@ test("Preview vazio inicializa só pelas migrations, na ordem real, sem depender
       await db.exec(await sql("migrations/" + file));
       await db.query("insert into supabase_migrations.schema_migrations(version) values ($1)", [file.split("_")[0]]);
     }
-    expect((await db.query("select version from supabase_migrations.schema_migrations")).rows).toHaveLength(5);
+    expect((await db.query("select version from supabase_migrations.schema_migrations")).rows).toHaveLength(6);
+    expect((await db.query("select show_projects from site_content where id='main'")).rows).toEqual([{ show_projects: true }]);
+    await db.exec("insert into site_content(id) values ('default-check')");
+    expect((await db.query("select show_projects from site_content where id='default-check'")).rows).toEqual([{ show_projects: true }]);
     expect((await db.query("select full_name from developer_profile where id='main'")).rows).toHaveLength(1);
     expect((await db.query("select icon_name, icon_url from tools")).rows).toEqual([]);
     expect((await db.query("select logo_url from projects")).rows).toEqual([]);

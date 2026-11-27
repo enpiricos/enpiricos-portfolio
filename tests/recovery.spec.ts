@@ -62,6 +62,6 @@ for (const kind of [
     release();
     await expect(edit).toBeEnabled();
     await edit.click();
-    await expect(page.getByRole("switch")).not.toBeChecked();
+    await expect(page.getByRole("dialog").getByRole("switch")).not.toBeChecked();
   });
 }

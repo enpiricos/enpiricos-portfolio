@@ -24,6 +24,7 @@ import {
 import "./styles.css";
 import AdminApp from "./admin";
 import { supabase } from "./lib/supabase";
+import { hasRecoveryCallback } from "./lib/authRecovery";
 import { TechnologyIcon } from "./components/TechnologyIcon";
 
 type Project = {
@@ -37,6 +38,7 @@ type Project = {
   tone: "blue" | "black" | "white";
 };
 type Profile = {
+  show_projects: boolean;
   full_name: string;
   role: string;
   bio: string;
@@ -186,6 +188,7 @@ function ToolsMarquee({ tools }: { tools: Tool[] }) {
 }
 
 const fallbackProfile: Profile = {
+  show_projects: false,
   full_name: "Eliseu Rodrigues Guimarães Costa",
   role: "Engenheiro de software",
   bio: "",
@@ -241,7 +244,7 @@ function App() {
       supabase
         .from("site_content")
         .select(
-          "hero_kicker, hero_title, hero_lede, about_title, about_text_one, about_text_two, process_title, process_text, contact_title, contact_text",
+          "show_projects, hero_kicker, hero_title, hero_lede, about_title, about_text_one, about_text_two, process_title, process_text, contact_title, contact_text",
         )
         .eq("id", "main")
         .maybeSingle(),
@@ -271,7 +274,12 @@ function App() {
         const content = contentResult.data ?? {};
         if (companyResult.data) setCompany(companyResult.data);
         if (developerResult.data || contentResult.data)
-          setProfile({ ...fallbackProfile, ...developer, ...content });
+          setProfile({
+            ...fallbackProfile,
+            ...developer,
+            ...content,
+            show_projects: !contentResult.error && contentResult.data?.show_projects === true,
+          });
         if (projectResult.data)
           setProjects(
             projectResult.data.map((item, index) => ({
@@ -281,7 +289,7 @@ function App() {
           );
         if (toolsResult.data) setTools(toolsResult.data as Tool[]);
       },
-    );
+    ).catch(() => setProfile(fallbackProfile));
   }, []);
 
   const socials = [
@@ -326,9 +334,11 @@ function App() {
           <a href="#sobre" onClick={closeMenu}>
             Sobre
           </a>
-          <a href="#projetos" onClick={closeMenu}>
-            Projetos
-          </a>
+          {profile.show_projects && (
+            <a href="#projetos" onClick={closeMenu}>
+              Projetos
+            </a>
+          )}
           <a href="#processo" onClick={closeMenu}>
             Processo
           </a>
@@ -349,9 +359,11 @@ function App() {
             </h1>
             <p className="hero-lede">{profile.hero_lede}</p>
             <div className="hero-actions">
-              <a className="button button-blue" href="#projetos">
-                Conheça meus projetos <ArrowUpRight size={17} />
-              </a>
+              {profile.show_projects && (
+                <a className="button button-blue" href="#projetos">
+                  Conheça meus projetos <ArrowUpRight size={17} />
+                </a>
+              )}
               <a className="quiet-link" href="#sobre">
                 Sobre mim <ArrowDownRight size={17} />
               </a>
@@ -422,54 +434,56 @@ function App() {
             </div>
           </div>
         </section>
-        <section id="projetos" className="projects page-section">
-          <div className="section-kicker">/ 02 — projetos</div>
-          <div className="projects-content">
-            <div className="section-intro">
-              <h2>
-                Feito para
-                <br />
-                <span>funcionar.</span>
-              </h2>
-              <p>Alguns projetos que mostram como penso, construo e entrego.</p>
+        {profile.show_projects && (
+          <section id="projetos" className="projects page-section">
+            <div className="section-kicker">/ 02 — projetos</div>
+            <div className="projects-content">
+              <div className="section-intro">
+                <h2>
+                  Feito para
+                  <br />
+                  <span>funcionar.</span>
+                </h2>
+                <p>Alguns projetos que mostram como penso, construo e entrego.</p>
+              </div>
+              <div className="project-list">
+                {projects.map((project) => (
+                  <a
+                    className={`project-card ${project.tone}`}
+                    href={project.href}
+                    key={project.number}
+                    target={
+                      project.href.startsWith("http") ? "_blank" : undefined
+                    }
+                    rel="noreferrer"
+                  >
+                    <div className="project-top">
+                      <span>{project.number}</span>
+                      <span>{project.eyebrow}</span>
+                    </div>
+                    <div className="project-title">
+                      {project.logo_url ? (
+                        <img
+                          className="project-public-logo"
+                          src={project.logo_url}
+                          alt=""
+                        />
+                      ) : (
+                        <span className="project-public-mark">
+                          <Code2 size={22} />{" "}
+                        </span>
+                      )}
+                      <h3>{project.title}</h3>
+                      <ArrowUpRight size={26} />
+                    </div>
+                    <p>{project.description}</p>
+                    <span className="project-stack">{project.stack}</span>
+                  </a>
+                ))}
+              </div>
             </div>
-            <div className="project-list">
-              {projects.map((project) => (
-                <a
-                  className={`project-card ${project.tone}`}
-                  href={project.href}
-                  key={project.number}
-                  target={
-                    project.href.startsWith("http") ? "_blank" : undefined
-                  }
-                  rel="noreferrer"
-                >
-                  <div className="project-top">
-                    <span>{project.number}</span>
-                    <span>{project.eyebrow}</span>
-                  </div>
-                  <div className="project-title">
-                    {project.logo_url ? (
-                      <img
-                        className="project-public-logo"
-                        src={project.logo_url}
-                        alt=""
-                      />
-                    ) : (
-                      <span className="project-public-mark">
-                        <Code2 size={22} />{" "}
-                      </span>
-                    )}
-                    <h3>{project.title}</h3>
-                    <ArrowUpRight size={26} />
-                  </div>
-                  <p>{project.description}</p>
-                  <span className="project-stack">{project.stack}</span>
-                </a>
-              ))}
-            </div>
-          </div>
-        </section>
+          </section>
+        )}
         <section id="processo" className="process page-section">
           <div className="section-kicker">/ 03 — processo</div>
           <div className="process-content">
@@ -544,5 +558,5 @@ function App() {
 }
 
 const root = createRoot(document.getElementById("root")!);
-if (window.location.pathname.replace(/\/+$/, "") === "/admin") root.render(<AdminApp />);
+if (window.location.pathname.replace(/\/+$/, "") === "/admin" || hasRecoveryCallback()) root.render(<AdminApp />);
 else root.render(<App />);

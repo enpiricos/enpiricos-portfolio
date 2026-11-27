@@ -32,6 +32,13 @@ O usuário precisou repetir os mesmos pedidos sem ver o resultado: seletores e c
 | Erro vermelho Supabase Preview no GitHub | Cinco arquivos compartilhavam a versão 20261120; check remoto registra conflito schema_migrations_pkey | Preservada a primeira versão histórica; quatro versões únicas em ordem de dependência; bootstrap de tabelas para Preview vazio e teste de histórico |
 | Memória local | Pedido havia sido ignorado | AGENTS.md exige leitura e atualização de PROJECT_MEMORY.md |
 
+## Pedidos adicionais de acesso e projetos
+
+- Recuperação solicitada e concluída pela interface do próprio site: login → **Esqueci minha senha** → link de e-mail → formulário de nova senha. O dashboard do Supabase serve apenas para configuração técnica, não como interface de recuperação do administrador.
+- A opção **Alterar senha** dentro do painel também exige o link enviado ao e-mail da conta autenticada. Campos com ícones, validação de confirmação, tratamento de expiração/erros e bloqueio de reenvio imediato.
+- Controle global de exibição dos projetos, preservando os registros e a configuração individual de cada projeto. Seção, menu e CTA obedecem à mesma configuração.
+- Implementação local com testes específicos. Consultar [a memória](../PROJECT_MEMORY.md) e [o relatório](../tests/REPORT.md) para distinguir validação local, push e publicação efetivamente confirmada.
+
 ## Limites da verificação
 
 As correções de interface não alteram automaticamente as políticas de acesso do Supabase. Limitar os campos consultados/exibidos no site não equivale a restringir acesso direto à API. Nenhuma migration foi reaplicada e nenhum dado real foi usado nos testes simulados.

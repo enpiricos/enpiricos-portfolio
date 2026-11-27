@@ -8,24 +8,32 @@ export const logoFile = { name: 'e2e-logo.svg', mimeType: 'image/svg+xml', buffe
 
 export type Row = Record<string, unknown> & { id?: string; is_published?: boolean };
 export type Table = 'admin_users' | 'company_profile' | 'developer_profile' | 'site_content' | 'projects' | 'tools';
-type Call = { method: string; path: string; query: string; body: unknown };
+type Call = { method: string; path: string; query: string; body: unknown; authorization: string | null };
 type Failure = { table: Table; method: string; message: string };
+type AuthEndpoint = 'recover' | 'user';
+type AuthFailure = { endpoint: AuthEndpoint; method: string; message: string; status: number; code: string };
 const user = {
   id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated',
   email: MOCK_EMAIL, email_confirmed_at: '2026-01-01T00:00:00Z',
   app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {},
   identities: [], created_at: '2026-01-01T00:00:00Z',
 };
-function session() {
+function session(email = MOCK_EMAIL, tokenId = 'e2e-normal', expiresIn = 86_400, authenticationMethod: 'recovery' | 'password' = 'password', userId = user.id) {
   // Synthetic JWT accepted by the SDK parser; never signed or sent to a server.
   const jwt = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
-  const expires = Math.floor(Date.now() / 1000) + 86_400;
+  const now = Math.floor(Date.now() / 1000);
+  const expires = now + expiresIn;
+  const amr = [{ method: tokenId.startsWith('e2e-recovery') && authenticationMethod === 'recovery' ? 'recovery' : 'password', timestamp: now }];
   return {
-    access_token: `${jwt({ alg: 'HS256', typ: 'JWT' })}.${jwt({ sub: user.id, aud: 'authenticated', role: 'authenticated', exp: expires })}.e2e-signature`,
-    refresh_token: 'e2e-refresh-token', token_type: 'bearer', expires_in: 86_400,
-    expires_at: expires, user,
+    access_token: `${jwt({ alg: 'HS256', typ: 'JWT' })}.${jwt({ sub: userId, aud: 'authenticated', role: 'authenticated', exp: expires, jti: tokenId, amr })}.${Buffer.from('e2e-signature').toString('base64url')}`,
+    refresh_token: tokenId === 'e2e-normal' ? 'e2e-refresh-token' : `${tokenId}-refresh-token`,
+    token_type: 'bearer', expires_in: expiresIn,
+    expires_at: expires, user: { ...user, id: userId, email },
   };
 }
+
+type MockSession = ReturnType<typeof session>;
+export type RecoveryLink = { url: string; accessToken: string; refreshToken: string; user: MockSession['user'] };
 
 function seed(): Record<Table, Row[]> {
   return {
@@ -34,7 +42,7 @@ function seed(): Record<Table, Row[]> {
     tools: [{ id: 'tool-1', name: 'React', category: 'Frontend', icon: '', icon_name: 'React', icon_url: '', sort_order: 1, is_published: true, created_at: '2026-01-01T00:00:00Z' }],
     company_profile: [{ id: 'main', legal_name: 'Empresa E2E', trade_name: 'Portfólio E2E', cnpj: '12345678000190', contact_email: 'empresa@example.test', phone: '62999998888', address: 'Rua de teste', city: 'Goiânia', state: 'GO', zip_code: '74000000', website: '', instagram_url: '', linkedin_url: '', youtube_url: '', whatsapp_url: '' }],
     developer_profile: [{ id: 'main', full_name: 'Pessoa E2E', role: 'Desenvolvedor', bio: 'Bio de teste', contact_email: MOCK_EMAIL, phone: '62988887777', avatar_url: '', github_url: '', linkedin_url: '', instagram_url: '' }],
-    site_content: [{ id: 'main', hero_kicker: '', hero_title: 'Conteúdo carregado do mock E2E', hero_lede: 'Texto principal E2E.', about_title: 'Sobre a pessoa E2E', about_text_one: 'Primeiro texto E2E.', about_text_two: 'Segundo texto E2E.', process_title: 'Processo E2E', process_text: 'Como fazemos E2E.', contact_title: 'Contato E2E', contact_text: 'Converse pelo teste.' }],
+    site_content: [{ id: 'main', show_projects: true, hero_kicker: '', hero_title: 'Conteúdo carregado do mock E2E', hero_lede: 'Texto principal E2E.', about_title: 'Sobre a pessoa E2E', about_text_one: 'Primeiro texto E2E.', about_text_two: 'Segundo texto E2E.', process_title: 'Processo E2E', process_text: 'Como fazemos E2E.', contact_title: 'Contato E2E', contact_text: 'Converse pelo teste.' }],
   };
 }
 
@@ -45,12 +53,41 @@ export class SupabaseMock {
   readonly storage = new Map<string, Buffer>();
   private storageContentTypes = new Map<string, string>();
   private failures: Failure[] = [];
+  private authFailures: AuthFailure[] = [];
+  private sessions = new Map<string, MockSession>();
+  private recoveryTokens = new Set<string>();
+  private lastLoginSession: MockSession | null = null;
   private sequence = 0;
   private expectedBlocks = new Set<string>();
   rejectLogin = false;
+  authEmail = MOCK_EMAIL;
+  readonly passwordUpdates: { userId: string; password: string; accessToken: string }[] = [];
 
   failNext(table: Table, method = 'PATCH', message = 'Falha simulada ao salvar.') {
     this.failures.push({ table, method, message });
+  }
+
+  failNextAuth(endpoint: AuthEndpoint, method = endpoint === 'recover' ? 'POST' : 'PUT', message = 'Falha simulada na autenticação.', status = 400, code = 'E2E_AUTH_FAILURE') {
+    this.authFailures.push({ endpoint, method, message, status, code });
+  }
+
+  /** Fake callback consumed by the real browser SDK; never injects localStorage or auth events. */
+  createRecoveryLink({ expired = false, email = this.authEmail, userId = user.id, type = 'recovery', amr = type === 'recovery' ? 'recovery' : 'password' }: { expired?: boolean; email?: string; userId?: string; type?: 'recovery' | 'signup'; amr?: 'recovery' | 'password' } = {}): RecoveryLink {
+    const next = session(email, `e2e-recovery-${++this.sequence}`, expired ? -3600 : 3600, amr, userId);
+    this.sessions.set(next.access_token, next);
+    if (amr === 'recovery') this.recoveryTokens.add(next.access_token);
+    const hash = new URLSearchParams({
+      access_token: next.access_token, refresh_token: next.refresh_token,
+      token_type: 'bearer', expires_in: '3600', expires_at: String(next.expires_at), type,
+    });
+    return { url: `/admin?flow=recovery#${hash}`, accessToken: next.access_token, refreshToken: next.refresh_token, user: next.user };
+  }
+
+  private issueLoginSession() {
+    const next = session(this.authEmail);
+    this.sessions.set(next.access_token, next);
+    this.lastLoginSession = next;
+    return next;
   }
 
   /** Only security tests may deliberately probe the deny-all network guard. */
@@ -85,21 +122,61 @@ export class SupabaseMock {
     const method = req.method();
     let body: unknown = null;
     if (req.postData() && req.headers()['content-type']?.includes('application/json')) body = req.postDataJSON();
-    this.calls.push({ method, path: url.pathname, query: url.search, body });
+    const authorization = req.headers().authorization ?? null;
+    this.calls.push({ method, path: url.pathname, query: url.search, body, authorization });
     const json = (data: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data), headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PATCH,PUT,DELETE,OPTIONS' } });
     if (method === 'OPTIONS') return json({});
 
+    const endpoint = url.pathname.match(/^\/auth\/v1\/(recover|user)$/)?.[1] as AuthEndpoint | undefined;
+    if (endpoint) {
+      const failure = this.authFailures.findIndex(entry => entry.endpoint === endpoint && entry.method === method);
+      if (failure >= 0) {
+        const [entry] = this.authFailures.splice(failure, 1);
+        return json({ code: entry.code, error_code: entry.code, msg: entry.message, message: entry.message }, entry.status);
+      }
+    }
+
     if (url.pathname === '/auth/v1/token' && method === 'POST') {
       const grant = url.searchParams.get('grant_type');
-      if (grant === 'refresh_token' && (body as Row)?.refresh_token === 'e2e-refresh-token') return json(session());
+      if (grant === 'refresh_token') {
+        const previous = [...this.sessions.values()].find(entry => entry.refresh_token === (body as Row)?.refresh_token);
+        if (!previous || previous.expires_at <= Date.now() / 1000) return json({ code: 'refresh_token_not_found', message: 'Invalid refresh token' }, 400);
+        const recovery = this.recoveryTokens.has(previous.access_token);
+        const tokenId = recovery ? `e2e-recovery-refreshed-${++this.sequence}` : previous.refresh_token === 'e2e-refresh-token' ? 'e2e-normal' : `e2e-refreshed-${++this.sequence}`;
+        const next = session(previous.user.email, tokenId, 86_400, recovery ? 'recovery' : 'password', previous.user.id);
+        this.sessions.set(next.access_token, next);
+        if (recovery) this.recoveryTokens.add(next.access_token);
+        return json(next);
+      }
       const credentials = body as Row;
       if (grant !== 'password' || this.rejectLogin || credentials?.email !== MOCK_EMAIL || credentials?.password !== MOCK_PASSWORD) {
         return json({ code: 'invalid_credentials', error_code: 'invalid_credentials', msg: 'Invalid login credentials', message: 'Invalid login credentials' }, 400);
       }
-      return json(session());
+      return json(this.issueLoginSession());
     }
-    if (url.pathname === '/auth/v1/user' && method === 'GET') return json(user);
-    if (url.pathname === '/auth/v1/logout' && method === 'POST') return json({});
+    // Identical response for registered and unknown addresses: no email is sent.
+    if (url.pathname === '/auth/v1/recover' && method === 'POST') return json({});
+    if (url.pathname === '/auth/v1/user' && ['GET', 'PUT'].includes(method)) {
+      const token = authorization?.replace(/^Bearer\s+/i, '');
+      // Preserve the existing network spec's headerless GET after mock login.
+      // Explicit bearer tokens always need a matching, unexpired fake session.
+      const current = token ? this.sessions.get(token) : method === 'GET' ? this.lastLoginSession : null;
+      if (!current || current.expires_at <= Date.now() / 1000) {
+        return json({ code: 'bad_jwt', error_code: 'bad_jwt', message: 'Link inválido ou expirado.' }, 401);
+      }
+      if (method === 'PUT') {
+        const password = (body as Row)?.password;
+        if (typeof password !== 'string' || password.length < 12) return json({ code: 'weak_password', message: 'A senha deve ter pelo menos 12 caracteres.' }, 422);
+        this.passwordUpdates.push({ userId: current.user.id, password, accessToken: current.access_token });
+      }
+      return json(current.user);
+    }
+    if (url.pathname === '/auth/v1/logout' && method === 'POST') {
+      const token = authorization?.replace(/^Bearer\s+/i, '');
+      if (token) { this.sessions.delete(token); this.recoveryTokens.delete(token); }
+      this.lastLoginSession = null;
+      return json({});
+    }
 
     const storageMatch = url.pathname.match(/^\/storage\/v1\/object\/(public\/)?profile-assets\/(.+)$/);
     if (storageMatch) {

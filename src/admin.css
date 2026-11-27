@@ -709,6 +709,26 @@ button:disabled {
   margin-top: 20px;
   font-size: 13px;
 }
+.auth-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: none;
+  color: #0055f0;
+  padding: 10px 0;
+  margin-top: 8px;
+  cursor: pointer;
+  font: 500 14px "DM Sans", sans-serif;
+}
+.auth-link svg { width: 22px; height: 22px; flex: none; }
+.auth-description { font-size: 14px; line-height: 1.6; color: #596373; margin: 16px 0; }
+.auth-message { display: grid; gap: 18px; }
+.auth-message > svg { width: 32px; height: 32px; color: #0055f0; }
+.auth-message p { margin: 0; line-height: 1.6; color: #596373; }
+.auth-email-confirmation { border-radius: 9px; padding: 14px; background: #e7f6ed; color: #17613c; font-size: 14px; line-height: 1.6; }
+.recovery-card .build-version { margin-top: 20px; display: block; }
+.project-section-settings .visibility-control { margin-top: 16px; }
 .spin {
   animation: spin 1s linear infinite;
 }
@@ -770,6 +790,7 @@ button:disabled {
   .admin-sidebar-bottom {
     padding-top: 12px;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px;

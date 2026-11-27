@@ -21,6 +21,7 @@ import {
   Globe,
   Hash,
   ImagePlus,
+  KeyRound,
   Layers,
   Link,
   LoaderCircle,
@@ -48,8 +49,10 @@ import {
   faYoutube,
 } from "@fortawesome/free-brands-svg-icons";
 import { TechnologyIcon, technologyIcons } from "./components/TechnologyIcon";
-import { supabase, supabaseConfigured } from "./lib/supabase";
+import { supabase, supabaseConfigured, updateRecoveryPassword } from "./lib/supabase";
 import { formatCnpj, formatPhone, formatCep, states } from "./lib/formats";
+import { clearRecoveryUrl, hasRecoveryCallback, hasRecoveryError, hasRecoveryMethod, recoveryPending, setRecoveryPending } from "./lib/authRecovery";
+import { PasswordRecovery, type RecoveryMode } from "./components/PasswordRecovery";
 import "./admin.css";
 
 type Project = {
@@ -105,6 +108,7 @@ type Developer = {
 };
 type Content = {
   id: string;
+  show_projects: boolean;
   hero_kicker: string;
   hero_title: string;
   hero_lede: string;
@@ -169,6 +173,7 @@ const emptyDeveloper: Developer = {
 };
 const emptyContent: Content = {
   id: "main",
+  show_projects: true,
   hero_kicker: "",
   hero_title: "",
   hero_lede: "",
@@ -212,7 +217,7 @@ const developerFields: [keyof Developer, string][] = [
   ["linkedin_url", "LinkedIn"],
   ["instagram_url", "Instagram"],
 ];
-const contentFields: [keyof Content, string][] = [
+const contentFields: [Exclude<keyof Content, "show_projects">, string][] = [
   ["hero_title", "Título principal"],
   ["hero_lede", "Texto principal"],
   ["about_title", "Título — Sobre"],
@@ -596,6 +601,11 @@ export function IconPicker({
 }
 
 export default function AdminApp() {
+  const [recoveryMode, setRecoveryMode] = useState<RecoveryMode | null>(() => hasRecoveryCallback() ? "checking" : null);
+  const recoveryGrant = useRef<string | null>(null);
+  const recoveryValidation = useRef(false);
+  const authRevision = useRef(0);
+  const recoveryError = useRef(hasRecoveryError());
   const [session, setSession] = useState<Session | null>(null);
   const [checking, setChecking] = useState(true);
   const [loadingData, setLoadingData] = useState(false);
@@ -623,13 +633,15 @@ export default function AdminApp() {
   const notify = (text: string, error = false) =>
     setNotice({ id: ++noticeId.current, text, error });
   const run = async (action: () => Promise<void>) => {
-    if (locked.current) return;
+    if (locked.current) return false;
     locked.current = true;
     setBusy(true);
     try {
       await action();
+      return true;
     } catch (error) {
       notify(errorText(error), true);
+      return false;
     } finally {
       locked.current = false;
       setBusy(false);
@@ -640,26 +652,66 @@ export default function AdminApp() {
       setChecking(false);
       return;
     }
+    if (recoveryError.current) setRecoveryPending(false);
     let live = true;
     supabase.auth
       .getSession()
-      .then(({ data, error }) => {
+      .then(async ({ data, error }) => {
         if (live) {
           if (error) notify(error.message, true);
+          const revision = authRevision.current;
+          if (recoveryPending() && !recoveryError.current && data.session && hasRecoveryMethod(data.session)) {
+            recoveryValidation.current = true;
+            const validated = await supabase!.auth.getUser(data.session.access_token);
+            recoveryValidation.current = false;
+            if (!live) return;
+            if (revision !== authRevision.current) {
+              setRecoveryMode(current => current === "checking" ? "invalid" : current);
+              setChecking(false);
+              return;
+            }
+            if (!validated.error && validated.data.user?.id === data.session.user.id) {
+              recoveryGrant.current = validated.data.user.id;
+              setRecoveryPending(true);
+              setRecoveryMode("verified");
+              clearRecoveryUrl();
+            } else {
+              setRecoveryPending(false);
+              setRecoveryMode("invalid");
+              clearRecoveryUrl();
+            }
+          }
           setSession(data.session);
           setChecking(false);
         }
       })
       .catch((error) => {
+        recoveryValidation.current = false;
         if (live) {
+          setRecoveryMode(current => current === "checking" ? "invalid" : current);
           notify(errorText(error), true);
           setChecking(false);
         }
       });
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => {
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
       if (live) {
+        if (event !== "INITIAL_SESSION") authRevision.current += 1;
+        if (recoveryGrant.current && (!next || next.user.id !== recoveryGrant.current || !hasRecoveryMethod(next))) {
+          recoveryGrant.current = null;
+          setRecoveryPending(false);
+          setRecoveryMode(current => current === "verified" || current === "checking" ? "invalid" : current);
+        }
+        if (event === "PASSWORD_RECOVERY" && next && hasRecoveryMethod(next)) {
+          setRecoveryPending(true);
+          recoveryGrant.current = next.user.id;
+          setRecoveryMode("verified");
+          setPassword("");
+          clearRecoveryUrl();
+        }
         setSession(next);
         if (!next) {
+          recoveryGrant.current = null;
+          setRecoveryMode(current => current === "verified" ? "invalid" : current);
           setAuthorized(false);
           setModal(null);
         }
@@ -670,6 +722,17 @@ export default function AdminApp() {
       data.subscription.unsubscribe();
     };
   }, []);
+  useEffect(() => {
+    if (checking || recoveryMode !== "checking") return;
+    // Supabase emits PASSWORD_RECOVERY asynchronously after URL validation.
+    const timer = window.setTimeout(() => {
+      // Role lookup can finish before the independent Auth revalidation.
+      if (recoveryValidation.current) return;
+      setRecoveryMode(current => current === "checking" ? "invalid" : current);
+      clearRecoveryUrl();
+    }, 750);
+    return () => window.clearTimeout(timer);
+  }, [checking, recoveryMode]);
   useEffect(() => {
     if (!session || !supabase) return;
     let live = true;
@@ -692,7 +755,7 @@ export default function AdminApp() {
     };
   }, [session?.user.id]);
   useEffect(() => {
-    if (!authorized) return;
+    if (!authorized || recoveryMode) return;
     let live = true;
     setLoadingData(true);
     // Loading must not be discarded by the mutation lock used during sign-in.
@@ -709,7 +772,7 @@ export default function AdminApp() {
     return () => {
       live = false;
     };
-  }, [authorized]);
+  }, [authorized, recoveryMode]);
   async function loadData() {
     if (!supabase) return;
     const [p, t, c, d, s] = await Promise.all([
@@ -751,6 +814,77 @@ export default function AdminApp() {
       throw new Error(errors.join("; "));
     }
     setLoadError("");
+  }
+  function requestPasswordLink(address: string) {
+    return run(async () => {
+      if (!supabase) throw new Error("Autenticação não configurada.");
+      const result = await supabase.auth.resetPasswordForEmail(address, {
+        redirectTo: window.location.origin + "/admin?flow=recovery",
+      });
+      if (result.error) {
+        if (result.error.status === 429) throw new Error("Muitas solicitações. Aguarde antes de pedir outro e-mail.");
+        throw new Error("Não foi possível enviar o link agora. Tente novamente em alguns instantes.");
+      }
+    });
+  }
+  function saveRecoveredPassword(nextPassword: string) {
+    return run(async () => {
+      if (!supabase || recoveryMode !== "verified" || !session || !hasRecoveryMethod(session) || recoveryGrant.current !== session.user.id) {
+        setRecoveryMode("invalid");
+        throw new Error("Valide um novo link enviado ao seu e-mail antes de alterar a senha.");
+      }
+      if (nextPassword.length < 12) throw new Error("Use uma senha com pelo menos 12 caracteres.");
+      const revision = authRevision.current;
+      const current = await supabase.auth.getSession();
+      if (current.error || revision !== authRevision.current || !current.data.session || current.data.session.user.id !== recoveryGrant.current || current.data.session.access_token !== session.access_token) {
+        recoveryGrant.current = null;
+        setRecoveryPending(false);
+        setRecoveryMode("invalid");
+        throw new Error("Sua sessão mudou. Solicite um novo link para redefinir a senha.");
+      }
+      const { error } = await updateRecoveryPassword(current.data.session, nextPassword);
+      if (error) {
+        if (error.status === 401 || error.status === 403) {
+          recoveryGrant.current = null;
+          setRecoveryMode("invalid");
+          throw new Error("Seu link expirou. Solicite um novo e-mail para redefinir a senha.");
+        }
+        throw new Error(error.code === "same_password" ? "Escolha uma senha diferente da atual." : "Não foi possível salvar a senha. Verifique se ela atende às regras de segurança e tente novamente.");
+      }
+      recoveryGrant.current = null;
+      setRecoveryPending(false);
+      setPassword("");
+      setRecoveryMode("complete");
+      notify("Senha alterada com sucesso.");
+    });
+  }
+  function exitRecovery() {
+    if (busy) return;
+    if (recoveryMode === "verified") {
+      void run(async () => {
+        const { error } = await supabase!.auth.signOut({ scope: "local" });
+        if (error) throw error;
+        recoveryGrant.current = null;
+        setRecoveryPending(false);
+        setRecoveryMode(null);
+        clearRecoveryUrl();
+      });
+    } else {
+      recoveryGrant.current = null;
+      setRecoveryPending(false);
+      setRecoveryMode(null);
+      clearRecoveryUrl();
+    }
+  }
+  function toggleProjectSection() {
+    if (loadError) return;
+    void run(async () => {
+      const { data, error } = await supabase!.from("site_content")
+        .update({ show_projects: !content.show_projects }).eq("id", "main").select().single();
+      if (error) throw error;
+      setContent(recordDraft(data as Content, emptyContent));
+      notify(data.show_projects ? "Seção de projetos exibida no site." : "Seção de projetos ocultada do site.");
+    });
   }
   function openProject(project?: Project) {
     if (busy || loadError) return;
@@ -964,6 +1098,21 @@ export default function AdminApp() {
     });
   }
   const toast = <Toast notice={notice} dismiss={() => setNotice(null)} />;
+  if (supabaseConfigured && recoveryMode) return (
+    <div className="login-page">
+      {toast}
+      <div className="login-card recovery-card">
+        <img src="/brand/enpiricos-logo.svg" alt="enpiricos" />
+        <p className="admin-kicker">/ segurança da conta</p>
+        <PasswordRecovery mode={recoveryMode} initialEmail={session?.user.email || email}
+          emailLocked={Boolean(session) && recoveryMode === "request"} busy={busy}
+          request={requestPasswordLink} save={saveRecoveredPassword}
+          report={message => notify(message, true)} back={exitRecovery}
+          retry={() => { recoveryGrant.current = null; setRecoveryMode("request"); clearRecoveryUrl(); }} />
+        <BuildVersion />
+      </div>
+    </div>
+  );
   if (checking || (authorized && loadingData))
     return (
       <div className="admin-loading">
@@ -1032,6 +1181,9 @@ export default function AdminApp() {
               </button>
             </fieldset>
           </form>
+          <button type="button" className="auth-link" disabled={busy} onClick={() => { setPassword(""); setRecoveryMode("request"); }}>
+            <KeyRound />Esqueci minha senha
+          </button>
           <a className="back-site" href="/">
             Voltar ao site
           </a>
@@ -1043,7 +1195,7 @@ export default function AdminApp() {
   return (
     <div className="admin-shell">
       {toast}
-      <aside className="admin-sidebar">
+      <aside className="admin-sidebar" inert={Boolean(modal)}>
         <a className="admin-logo" href="/">
           <img src="/brand/enpiricos-logo-branca.svg" alt="enpiricos" />
         </a>
@@ -1061,6 +1213,9 @@ export default function AdminApp() {
           ))}
         </nav>
         <div className="admin-sidebar-bottom">
+          <button type="button" disabled={busy} onClick={() => setRecoveryMode("request")}>
+            <KeyRound />Alterar senha
+          </button>
           <a href="/">
             <ArrowLeft />
             Ver site
@@ -1081,7 +1236,7 @@ export default function AdminApp() {
           </div>
         </div>
       </aside>
-      <main className="admin-main">
+      <main className="admin-main" inert={Boolean(modal)}>
         <header className="admin-header">
           <div>
             <p className="admin-kicker">/ painel administrativo</p>
@@ -1112,6 +1267,22 @@ export default function AdminApp() {
           </section>
         ) : (
           <>
+            {tab === "projects" && (
+              <section className="admin-panel project-section-settings">
+                <h2>Seção de projetos no site</h2>
+                <div className="visibility-control">
+                  <button type="button" className="visibility-switch" role="switch" aria-label="Exibir seção de projetos"
+                    aria-describedby="project-section-help" aria-checked={content.show_projects}
+                    disabled={busy} onClick={toggleProjectSection}>
+                    <span>{content.show_projects ? <Check /> : <X />}</span>
+                  </button>
+                  <div>
+                    <strong>{content.show_projects ? "Seção exibida" : "Seção oculta"}</strong>
+                    <p id="project-section-help">Mostra ou esconde toda a seção, o menu e o atalho de projetos no site. Salvo imediatamente, sem apagar projetos nem alterar a visibilidade individual.</p>
+                  </div>
+                </div>
+              </section>
+            )}
             {(tab === "projects" || tab === "tools") && (
               <section className="admin-panel">
                 <div className="panel-heading">

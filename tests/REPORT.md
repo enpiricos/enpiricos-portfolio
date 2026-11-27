@@ -1,5 +1,17 @@
 # Validação E2E — 27/11/2026
 
+## Adendo: recuperação de senha no site e seção de projetos
+
+- Build TypeScript/Vite e compilação dos testes aprovados; três testes PGlite aprovados (14 asserções), incluindo preservação do novo controle global de projetos em reexecuções.
+- Recuperação: 26/27 cenários aprovados na execução ampliada; o cenário restante detectou uma corrida real ao recarregar enquanto `getUser` estava pendente. A consulta de papel administrativo concluía antes e liberava o timeout de URL inválida. Corrigido para aguardar a validação Auth; reteste específico aprovado. Não equivale a uma única execução integral com 27 aprovados.
+- O SDK real processa callbacks fictícios e todas as chamadas Auth são interceptadas. Inclui envio sem login, resposta genérica para endereço desconhecido, intervalo de reenvio, link inválido/expirado, confirmação/mínimo de senha, falhas com preservação do formulário, retomada validada e trocas de conta. Cliente efêmero impede que o PUT use a identidade de outra aba.
+- Telas de solicitação e nova senha verificadas em 375 e 1440px, sem rolagem horizontal; capturas ficam em arquivos ignorados.
+- Regressões: 41/47 aprovadas, incluindo os sete cenários da seção de projetos. Os seis cenários restantes excederam o orçamento global durante execução concorrente no Windows e foram encaminhados a reteste serial. O login/restauração/logout já passou em reteste. O prazo global padrão foi ampliado de 30 para 60s, sem alterar os 5s das asserções.
+- Evidências locais: `tests/.artifacts/auth-recovery-4181-report.json`, `auth-recovery-4181-refresh-retest-report.json`, `recovery-release-regressions-report.json` e `recovery-release-timeouts-retest-report.json`. A última execução estava em andamento ao registrar este adendo; a memória registra a confirmação posterior do CI/deploy.
+- Não houve envio de e-mail real nem mudança da senha de qualquer conta real nos testes. A configuração SMTP salva pelo usuário ainda precisa de teste de entrega pelo próprio site.
+
+## Validação anterior de ícones e conteúdo
+
 **40 cenários distintos validados com sucesso**, considerando o run completo e
 os dois retestes focados após correções nos próprios testes. Não foi realizada
 outra execução completa após esses dois ajustes.
