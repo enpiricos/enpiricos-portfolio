@@ -160,7 +160,7 @@ export function ExperienceManager({ ui, notify }: { ui: AdminUi; notify: (messag
           <fieldset disabled={busy}>
             <Field name="company" label="Empresa"><input name="company" required value={draft.company} onChange={e => change("company", e.target.value)} /></Field>
             <Field name="role" label="Cargo"><input name="role" required value={draft.role} onChange={e => change("role", e.target.value)} /></Field>
-            <Field name="description" label="Descrição"><textarea name="description" rows={4} value={draft.description} onChange={e => change("description", e.target.value)} /></Field>
+            <Field name="description" label="Descrição"><textarea name="description" rows={4} placeholder="Descreva sua atuação e principais entregas. O site mostra um resumo e permite abrir o texto completo." value={draft.description} onChange={e => change("description", e.target.value)} /></Field>
             <Field name="start_date" label="Data de início"><input type="date" name="start_date" required max={today} value={draft.start_date} onChange={e => change("start_date", e.target.value)} /></Field>
             <div className="experience-form-toggle"><button type="button" role="switch" aria-checked={draft.current} aria-label="Trabalho atual" onClick={() => change("current", !draft.current)}><span aria-hidden="true">{draft.current ? <Check /> : <X />}</span>Trabalho atual</button><p>Quando ativo, o período vai até hoje e não exige data de término.</p></div>
             {!draft.current && <Field name="end_date" label="Data de término"><input type="date" name="end_date" required min={draft.start_date || undefined} max={today} value={draft.end_date} onChange={e => change("end_date", e.target.value)} /></Field>}

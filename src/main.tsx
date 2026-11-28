@@ -31,6 +31,7 @@ import type { ProjectLayout } from "./lib/sitePresentation";
 import { OrderedSections } from "./components/OrderedSections";
 import { ClientsSection, type Client } from "./components/ClientsSection";
 import { ExperienceSection, type Experience } from "./components/ExperienceSection";
+import { ProcessSection } from "./components/ProcessSection";
 import { orderProjects, type SiteOrder } from "./lib/siteOrder";
 import { experienceInterval } from "./lib/experienceDuration";
 import { shuffleItems } from "./lib/shuffle";
@@ -456,30 +457,7 @@ function App({ projectLayout, order }: { projectLayout: ProjectLayout; order: Si
           </section>
         )}
         <ExperienceSection id="experiencias" experiences={experiences} totalDays={experienceTotalDays} />
-        <section id="processo" className="process page-section">
-          <div className="section-kicker">/ {sectionNumber("processo")} — processo</div>
-          <div className="process-content">
-            <h2>{profile.process_title}</h2>
-            <p className="process-intro">{profile.process_text}</p>
-            <div className="process-steps">
-              <div>
-                <b>01</b>
-                <h3>Entender</h3>
-                <p>O problema, o contexto e as pessoas envolvidas.</p>
-              </div>
-              <div>
-                <b>02</b>
-                <h3>Construir</h3>
-                <p>Uma solução sólida, bonita e possível de evoluir.</p>
-              </div>
-              <div>
-                <b>03</b>
-                <h3>Entregar</h3>
-                <p>Produto no mundo, aprendendo com quem usa.</p>
-              </div>
-            </div>
-          </div>
-        </section>
+        <ProcessSection id="processo" title={profile.process_title} text={profile.process_text} kicker={`/ ${sectionNumber("processo")} — processo`} />
         <section id="contato" className="contact page-section">
           <div className="section-kicker">/ {sectionNumber("contato")} — contato</div>
           <div className="contact-content">

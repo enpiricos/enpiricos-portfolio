@@ -1,5 +1,12 @@
 # Validação E2E — atualizada em 28/11/2026
 
+## Logos menores, timeline e processos — 28/11/2026
+
+- **11/11 cenários integrados** em40,8s, porta4221/um worker/trace off ([relatório final](./.artifacts/project-experience-polish-4221/final-report.json)). Logos principais48px desktop/40px mobile e símbolo20px; tecnologias32px preservadas. Timeline cronológica, resumo até220 caracteres sem cortar pares Unicode, expansão nativa por teclado e HTML literal seguro. Todas ocultas mantêm somente total, sem detalhes privados. Página320/375/768/1024/1440/1920px sem cortes; ordem das seções preservada. Rodada inicial9/9 passou antes da integração de processos, não somada ao total distinto.
+- **5/5 processos** em33,7s na execução final ([relatório](./.artifacts/process-4220/report.json)), porta4220/um worker:375/768/1440px em1/2/4 colunas, quatro fases/entregas, textos do admin salvos/reabertos/recarregados, HTML literal e ordem DOM/menu/kicker. O componente recebe id explícito para a ordenação do React, não apenas no elemento DOM. Rodada anterior5/5 em31,6s; não somada ao total distinto. Capturas das três larguras revisadas.
+- Total16 cenários distintos em duas execuções, não suíte integral. Build e TypeScript fonte/testes aprovados; diagnósticos sem erros. Aviso não bloqueante536,98kB/182,69kB gzip mantido. Sem migration, chamada de gravação remota ou dados fictícios em produção. Publicação por conferir.
+- Foi pedida confirmação não bloqueante para o trecho ambíguo sobre experiências ocultas. Sem resposta, preservada a privacidade e a regra anterior: só detalhes publicados entram na timeline, mas ocultos continuam no total.
+
 ## Grid ampliado, mobile, logos e total de experiência independente — 28/11/2026
 
 - **28/28 cenários em execução final**, porta4212/um worker,8,1min ([relatório](./.artifacts/experience-total-4212/report.json)):22 de experiências (incluindo helpers) e6 da página completa em320/375/768/1024/1440/1920px. Ocultar preserva total/reload/menu sem exibir detalhes; excluir remove período; soma sem duplicar sobreposições; RPC ausente/inválido não libera dados privados. Campos, falhas/retry/foco, datas e CRUD375/1440px preservados. Layout completo testado com sete projetos, clientes e conteúdo longo, sem cortes; menu mobile44px funcional. Capturas375/1440/1920 revisadas.
@@ -9,6 +16,8 @@
 - Total local:85 cenários distintos em rodadas separadas; não uma execução integral da suíte completa.
 - **5/5 testes PostgreSQL/PGlite,42 asserções**, incluindo RPC só escalar, anon/autenticado, detalhes ocultos ainda protegidos por RLS, duplicados/contidos/adjacentes/lacunas/bissexto/atual/futuro/exclusão e reaplicação preservando dados. Build e TypeScript fonte/testes aprovados; diagnósticos sem erros. Aviso não bloqueante de chunk534,86kB/181,93kB gzip mantido.
 - Auth/REST/storage simulados, rede externa bloqueada nos testes. Nenhum dado fictício, SQL manual ou escrita em produção. Publicação e disponibilidade remota da função nova ainda por confirmar; resultado do PGlite não comprova migração remota.
+
+Publicação/ativação posteriormente confirmadas: commit `14336bf`, Vercel e Supabase Preview sucesso; domínio/alias no build `1795886463 · 14336bf`, builtAt `2026-11-28T17:21:03.996Z`. Após concluir o check, RPC pública real retornou200 e um inteiro (antes da conclusão ainda indisponível). Chromium com layout grid já salvo confirmou1/2/3/4/4 colunas em375/768/1280/1440/1920px,11 logos, ausência de texto visual nas stacks e de overflow horizontal. Sem login/escrita remota ou mudanças de preferência; nenhuma migração manual necessária. Verify integral do GitHub ainda em execução na conferência, separado dos85 cenários locais.
 
 ## Clientes, experiências e ordenação — 28/11/2026
 

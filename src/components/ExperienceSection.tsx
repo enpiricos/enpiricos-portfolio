@@ -13,6 +13,23 @@ export type Experience = {
   created_at?: string;
 };
 
+function ExperienceDescription({ description }: { description: string }) {
+  const text = description.trim();
+  if (!text) return null;
+  const characters = Array.from(text);
+  if (characters.length <= 220) return <p className="experience-description">{text}</p>;
+  const preview = characters.slice(0, 220).join("");
+  const boundary = preview.lastIndexOf(" ");
+  const summary = `${(boundary >= 150 ? preview.slice(0, boundary) : preview).trimEnd()}…`;
+  return <>
+    <p className="experience-description experience-description-preview">{summary}</p>
+    <details className="experience-description-details">
+      <summary>Ver descrição completa</summary>
+      <p className="experience-description">{text}</p>
+    </details>
+  </>;
+}
+
 export function ExperienceSection({ experiences, totalDays, id = "experiencias" }: { experiences: Experience[]; totalDays?: number | null; id?: string }) {
   const today = utcToday();
   const published = experiences.filter(item => item.is_published === true && experienceInterval(item, today))
@@ -37,14 +54,14 @@ export function ExperienceSection({ experiences, totalDays, id = "experiencias" 
             <li key={item.id} className="experience-entry">
               <BriefcaseBusiness aria-hidden="true" />
               <div>
-                <h3>{item.role}</h3>
-                <p className="experience-company">{item.company}</p>
                 <p className="experience-dates">
                   <time dateTime={item.start_date}>{formatExperienceDate(item.start_date)}</time>
                   {" — "}
                   {item.end_date === null ? <span className="experience-current">Atual</span> : <time dateTime={item.end_date}>{formatExperienceDate(item.end_date)}</time>}
                 </p>
-                {item.description?.trim() && <p className="experience-description">{item.description}</p>}
+                <h3>{item.role}</h3>
+                <p className="experience-company">{item.company}</p>
+                <ExperienceDescription description={item.description ?? ""} />
               </div>
             </li>
           ))}

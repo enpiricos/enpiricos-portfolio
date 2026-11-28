@@ -31,15 +31,20 @@
 .experience-highlight strong { display: block; font-family: "Space Grotesk", sans-serif; font-size: clamp(25px, 3vw, 40px); letter-spacing: -.04em; line-height: 1.15; overflow-wrap: anywhere; }
 .experience-highlight p { font-size: 14px; line-height: 1.6; margin: 12px 0 4px; }
 .experience-highlight small { color: #e2ebff; display: block; font-size: 12px; line-height: 1.5; }
-.experience-timeline { list-style: none; margin: 0; padding: 0; }
-.experience-entry { border-top: 1px solid #dce2ed; display: flex; gap: 22px; padding: 28px 0; }
-.experience-entry > svg { color: #0055f0; flex: 0 0 24px; height: 24px; margin-top: 3px; }
-.experience-entry > div { min-width: 0; overflow-wrap: anywhere; }
+.experience-timeline { list-style: none; margin: 0; padding: 0; position: relative; }
+.experience-timeline::before { background: #cbdaf5; bottom: 24px; content: ""; left: 17px; position: absolute; top: 24px; width: 2px; }
+.experience-entry { padding: 0 0 24px 56px; position: relative; }
+.experience-entry:last-child { padding-bottom: 0; }
+.experience-entry > svg { background: #edf3ff; border: 1px solid #b7ccf5; border-radius: 50%; box-sizing: border-box; color: #0055f0; height: 36px; left: 0; padding: 8px; position: absolute; top: 20px; width: 36px; }
+.experience-entry > div { background: #fff; border: 1px solid #dce2ed; border-radius: 12px; min-width: 0; overflow-wrap: anywhere; padding: 24px; }
 .experience-entry h3 { font-size: 28px; letter-spacing: -.04em; line-height: 1.2; }
 .experience-company { font-size: 17px; margin: 9px 0; }
-.experience-dates { color: #526075; font: 13px "DM Mono", monospace; line-height: 1.7; margin: 12px 0; }
+.experience-dates { color: #526075; font: 12px "DM Mono", monospace; line-height: 1.7; margin: 0 0 12px; }
 .experience-current { color: #0049c9; font-weight: 600; }
 .experience-description { color: #526075; font-size: 16px; line-height: 1.7; margin: 16px 0 0; white-space: pre-line; }
+.experience-description-details summary { border-radius: 4px; color: #0055f0; cursor: pointer; font-size: 14px; line-height: 1.6; margin-top: 8px; min-height: 44px; padding-block: 10px; width: fit-content; }
+.experience-description-details summary:focus-visible { outline: 3px solid #89b1ff; outline-offset: 3px; }
+.experience-description-details[open] summary { margin-bottom: 8px; }
 @media (max-width: 1050px) {
   .experience-admin-row { flex-wrap: wrap; }
   .experience-admin-actions { flex-basis: 100%; padding-left: 42px; }
@@ -50,7 +55,8 @@
   .experience-admin-actions .experience-list-visibility { flex-basis: 100%; }
   .experience-highlight { gap: 12px; padding: 20px 16px; }
   .experience-highlight > svg { flex-basis: 22px; height: 22px; }
-  .experience-entry { gap: 14px; }
+  .experience-entry { padding-left: 46px; }
+  .experience-entry > div { padding: 18px; }
   .experience-entry h3 { font-size: 24px; }
   .experience-content h2 { font-size: clamp(32px, 8.5vw, 48px); }
   .experience-highlight { margin-block: 24px; }
