@@ -293,7 +293,7 @@ export class SupabaseMock {
           const existing = req.headers().prefer?.includes('resolution=merge-duplicates')
             ? this.tables[table].find(row => row.id === payload.id) : undefined;
           if (existing) { Object.assign(existing, payload); return existing; }
-          const row = { id: `e2e-${++this.sequence}`, created_at: new Date().toISOString(), ...payload };
+          const row = { ...(table === 'clients' ? { allow_click: false } : {}), id: `e2e-${++this.sequence}`, created_at: new Date().toISOString(), ...payload };
           this.tables[table].push(row);
           return row;
         });

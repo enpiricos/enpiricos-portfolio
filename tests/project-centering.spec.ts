@@ -77,18 +77,18 @@ for (const width of widths) {
       await expect(collection.locator(':scope > li.project-collection-item')).toHaveCount(count);
       await expect(collection.locator('a button, a a, a [role="button"]')).toHaveCount(0);
       await expect(collection.getByRole('button')).toHaveCount(0);
-      const logoSize = width <= 780 ? '36px' : '44px';
       for (const [index, project] of ordered.entries()) {
         const card = cards.nth(index);
         await expect(card).toHaveAttribute('href', String(project.href));
         await expect(card).toHaveAttribute('rel', 'noreferrer');
         if (String(project.href).startsWith('http')) await expect(card).toHaveAttribute('target', '_blank');
         else await expect(card).not.toHaveAttribute('target');
-        const mark = card.locator('.project-public-logo, .project-public-mark');
+        const mark = card.locator('.project-public-logo-frame, .project-public-mark');
+        const logoSize = project.logo_url ? (width <= 780 ? '48px' : '56px') : (width <= 780 ? '36px' : '44px');
         await expect(mark).toHaveCSS('width', logoSize);
         await expect(mark).toHaveCSS('height', logoSize);
-        await expect(card.locator('.project-stack .technology-icon')).toHaveCSS('width', '32px');
-        await expect(card.locator('.project-stack .technology-icon')).toHaveCSS('height', '32px');
+        await expect(card.locator('.project-stack .technology-icon')).toHaveCSS('width', width <= 780 ? '22px' : '24px');
+        await expect(card.locator('.project-stack .technology-icon')).toHaveCSS('height', width <= 780 ? '22px' : '24px');
       }
       await expect.poll(() => cards.locator('.project-public-logo').evaluateAll(async images => {
         await Promise.all(images.map(async image => {

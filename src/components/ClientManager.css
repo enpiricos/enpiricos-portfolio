@@ -21,14 +21,41 @@
 .clients-section.page-section { border-bottom: 1px solid #e5e5e5; padding-block: 56px; gap: 24px; }
 .clients-content { min-width: 0; }
 .clients-content > h2 { max-width: 660px; font-size: clamp(28px, 3vw, 40px); line-height: 1.15; letter-spacing: -.045em; }
-/* Add columns only when every card can keep at least 210px of space. */
-.clients-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; list-style: none; padding: 0; margin: 24px 0 0; }
-.client-card { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; padding: 16px; border: 1px solid #dfe5ef; border-radius: 10px; overflow-wrap: anywhere; }
-.client-public-logo { display: block; width: 100%; max-width: 120px; height: 48px; object-fit: contain; object-position: left center; background: transparent; }
-.client-card h3 { font-size: 18px; line-height: 1.3; letter-spacing: -.025em; }
-.client-card p { color: #626262; font-size: 14px; line-height: 1.65; margin: 0; white-space: pre-line; }
-.client-card a { display: inline-flex; align-items: center; gap: 6px; margin-top: auto; color: #0055f0; font-size: 14px; min-height: 44px; min-width: 44px; }
-.client-card a:focus-visible { outline: 3px solid #89b1ff; outline-offset: 3px; }
+.client-click-control { min-width: 0; }
+.client-click-control > div { min-width: 0; overflow-wrap: anywhere; }
+.clients-carousel { --clients-gap: clamp(24px, 3vw, 48px); margin-top: 20px; min-width: 0; }
+.clients-carousel-toolbar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.clients-motion-control { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid #dfe5ef; border-radius: 6px; background: transparent; color: #424c5e; font: inherit; font-size: 13px; cursor: pointer; }
+.clients-motion-control:focus-visible, .client-logo-surface:focus-visible { outline: 3px solid #0055f0; outline-offset: 3px; }
+.clients-carousel-viewport { overflow: clip; min-width: 0; padding-block: 8px; }
+.clients-track { display: flex; width: max-content; animation: clients-continuous var(--clients-duration) linear infinite; will-change: transform; }
+.clients-track[data-ready="false"] { animation: none; }
+.clients-cycle { display: flex; flex: 0 0 auto; }
+.clients-grid { display: flex; flex: 0 0 auto; align-items: center; gap: var(--clients-gap); width: max-content; list-style: none; padding: 0 var(--clients-gap) 0 0; margin: 0; }
+.client-card { position: relative; flex: 0 0 clamp(120px, 12vw, 160px); width: clamp(120px, 12vw, 160px); min-width: 0; overflow-wrap: anywhere; }
+.client-logo-surface { display: flex; justify-content: center; align-items: center; width: 100%; min-height: 64px; padding: 8px; border-radius: 4px; color: #424c5e; text-align: center; text-decoration: none; }
+.client-public-logo { display: block; width: 100%; max-width: 144px; height: 44px; object-fit: contain; object-position: center; background: transparent; filter: grayscale(1); transition: filter 180ms ease; }
+.client-logo-surface:hover .client-public-logo, .client-logo-surface:focus .client-public-logo { filter: grayscale(0); }
+.client-name-fallback { font-size: 14px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.client-caption { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.clients-carousel-viewport:focus-within .clients-track, .clients-carousel[data-paused="true"] .clients-track { animation-play-state: paused; }
+@media (hover: hover) {
+  .clients-section:hover .clients-track { animation-play-state: paused; }
+}
+/* Reset and unwrap the single original sequence while its links have focus.
+   Every keyboard target stays visible, even after a complete cycle has moved. */
+.clients-carousel:has(.clients-original:focus-within) .clients-track { animation: none; transform: none; width: 100%; will-change: auto; }
+.clients-carousel:has(.clients-original:focus-within) .clients-cycle { width: 100%; }
+.clients-carousel:has(.clients-original:focus-within) .clients-original { width: 100%; flex-wrap: wrap; padding-right: 0; row-gap: 12px; }
+.clients-carousel:has(.clients-original:focus-within) .clients-duplicate { display: none; }
+@keyframes clients-continuous { to { transform: translate3d(calc(-1 * var(--clients-cycle-width)), 0, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .clients-track { animation: none; transform: none; width: 100%; will-change: auto; }
+  .clients-cycle { width: 100%; }
+  .clients-original { width: 100%; flex-wrap: wrap; padding-right: 0; row-gap: 12px; }
+  .clients-duplicate, .clients-carousel-toolbar { display: none; }
+  .client-public-logo { transition: none; }
+}
 @media (max-width: 780px) {
   .clients-section.page-section { padding-block: 40px; }
   .clients-section > .section-kicker { margin-bottom: 20px; }

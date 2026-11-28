@@ -246,8 +246,15 @@ function App({ projectLayout, order, editor }: { projectLayout: ProjectLayout; o
       .then(({ data, error }) => setProcessSteps(!error && data ? resolveProcessSteps(data.process_steps) : defaultProcessSteps))
       .catch(() => setProcessSteps(defaultProcessSteps));
     // Optional new tables fail closed without interrupting existing sections.
-    void Promise.resolve(supabase.from("clients").select("id,name,description,website,logo_url,is_published,sort_order,created_at").eq("is_published", true).order("created_at").order("id"))
-      .then(({ data, error }) => { if (!error && data) setClients(data as Client[]); }).catch(() => {});
+    void (async () => {
+      const result = await supabase!.from("clients").select("id,name,description,website,logo_url,is_published,allow_click,sort_order,created_at").eq("is_published", true).order("created_at").order("id");
+      if (!result.error && result.data) setClients(result.data as Client[]);
+      else if (result.error?.code === "42703") {
+        // During schema rollout keep logos visible, never infer permission from a URL.
+        const legacy = await supabase!.from("clients").select("id,name,description,website,logo_url,is_published,sort_order,created_at").eq("is_published", true).order("created_at").order("id");
+        if (!legacy.error && legacy.data) setClients(legacy.data.map(client => ({ ...client, allow_click: false })) as Client[]);
+      }
+    })().catch(() => {});
     void Promise.resolve(supabase.from("experiences").select("id,company,role,description,start_date,end_date,is_published,created_at").eq("is_published", true).order("start_date", { ascending: false }).order("id"))
       .then(({ data, error }) => { if (!error && data) setExperiences(data as Experience[]); }).catch(() => {});
     Promise.all([

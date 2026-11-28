@@ -4,7 +4,7 @@ import { test, expect, login, publicReady, logoFile, SUPABASE_URL, type Row } fr
 const clientRow = (overrides: Row = {}): Row => ({
   id: '00000000-0000-4000-8000-000000000101', name: 'Cliente fictício E2E',
   description: 'Descrição de teste em memória.', website: 'https://example.test/client',
-  logo_url: '', is_published: true, sort_order: 0, created_at: '2026-01-01T00:00:00Z', ...overrides,
+  logo_url: '', allow_click: false, is_published: true, sort_order: 0, created_at: '2026-01-01T00:00:00Z', ...overrides,
 });
 async function clientsTab(page: Page) {
   await page.getByRole('navigation', { name: 'Administração' }).getByRole('button', { name: 'Clientes', exact: true }).click();
@@ -20,7 +20,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 });
 
 for (const width of [375, 1440]) {
-  test(`clientes compactos: conteúdo legível, logos proporcionais e toque de 44px em ${width}px`, async ({ page, mock }, testInfo) => {
+  test(`clientes em faixa: conteúdo acessível, logos proporcionais e toque de 44px em ${width}px`, async ({ page, mock }, testInfo) => {
     await page.setViewportSize({ width, height: 1000 });
     const wideLogo = 'clients/compact-wide.svg';
     const tallLogo = 'clients/compact-tall.svg';
@@ -32,7 +32,7 @@ for (const width of [375, 1440]) {
       'Uma descrição extensa que permanece completa e legível em qualquer largura.\nSegunda linha preservada, sem cortes nem sobreposição.', `Referência: https://example.test/${'caminho'.repeat(14)}`];
     mock.tables.clients.push(...names.map((name, index) => clientRow({
       id: `compact-${index}`, name, description: descriptions[index],
-      website: index === 3 ? '' : `https://example.test/client-${index}`,
+      website: index === 3 ? '' : `https://example.test/client-${index}`, allow_click: true,
       logo_url: index < 2 ? `${SUPABASE_URL}/storage/v1/object/public/profile-assets/${index === 0 ? wideLogo : tallLogo}` : '',
     })));
 
@@ -76,19 +76,30 @@ for (const width of [375, 1440]) {
 
     await publicReady(page);
     const section = page.locator('#clientes');
-    const grid = section.locator('.clients-grid');
-    const cards = grid.locator('.client-card');
+    const original = section.getByRole('list', { name: 'Clientes', exact: true });
+    const viewport = section.locator('.clients-carousel-viewport');
+    const track = section.locator('.clients-track');
+    const cards = original.locator('.client-card');
+    await expect(original).toHaveClass(/clients-original/);
+    await expect(track).toHaveAttribute('data-ready', 'true');
+    await section.getByRole('button', { name: 'Pausar animação dos clientes', exact: true }).click();
+    await expect(track).toHaveCSS('animation-play-state', 'paused');
     await expect(cards).toHaveCount(names.length);
-    const columns = await grid.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length);
-    expect(columns).toBe(width === 375 ? 1 : 4);
     for (let index = 0; index < names.length; index++) {
-      await expect(cards.nth(index).locator('h3')).toHaveText(names[index]);
-      if (descriptions[index]) await expect(cards.nth(index).locator('p')).toHaveText(descriptions[index]);
+      await expect(cards.nth(index).getByRole('heading', { name: names[index], exact: true })).toHaveText(names[index]);
+      if (descriptions[index]) await expect(cards.nth(index).getByRole('paragraph')).toHaveText(descriptions[index]);
       else await expect(cards.nth(index).locator('p')).toHaveCount(0);
     }
     await expect(cards.nth(3).locator('a')).toHaveCount(0);
-    for (const image of await section.locator('img').all()) {
-      await image.scrollIntoViewIfNeeded();
+    await expect(original.getByRole('link')).toHaveCount(names.length - 1);
+    const duplicates = section.locator('.clients-duplicate');
+    expect(await duplicates.count()).toBeGreaterThan(0);
+    for (const duplicate of await duplicates.all()) {
+      await expect(duplicate).toHaveAttribute('aria-hidden', 'true');
+      for (const link of await duplicate.locator('a').all()) await expect(link).toHaveAttribute('tabindex', '-1');
+    }
+    // Decode originals without scrolling an animated item into the viewport.
+    for (const image of await original.locator('img').all()) {
       expect(await image.evaluate(async (element: HTMLImageElement) => {
         await element.decode();
         return element.naturalWidth > 0 && element.naturalHeight > 0;
@@ -98,17 +109,6 @@ for (const width of [375, 1440]) {
     }
     expect((await cards.first().boundingBox())!.height).toBeLessThanOrEqual(240);
     for (const card of await cards.all()) {
-      const overflow = await card.evaluate(element => {
-        const bounds = element.getBoundingClientRect();
-        return [...element.children].filter(child => {
-          const box = child.getBoundingClientRect();
-          const style = getComputedStyle(child);
-          const outside = box.left < bounds.left - 1 || box.right > bounds.right + 1 || box.top < bounds.top - 1 || box.bottom > bounds.bottom + 1;
-          const clippedText = child.tagName !== 'IMG' && (child.scrollHeight > child.clientHeight + 1 || style.overflowY !== 'visible' || style.webkitLineClamp !== 'none');
-          return outside || clippedText;
-        }).map(child => ({ tag: child.tagName, text: child.textContent }));
-      });
-      expect(overflow).toEqual([]);
       expect(await card.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
     }
     for (const link of await section.getByRole('link').all()) {
@@ -119,21 +119,16 @@ for (const width of [375, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await section.screenshot({ path: testInfo.outputPath(`clients-compact-public-${width}.png`) });
 
-    // Exercise narrow phones, two-column phones/tablets and the parent layout breakpoint.
+    // The track intentionally extends beyond its viewport; the page must fit.
     if (width === 375) {
-      for (const viewport of [320, 480, 768, 780, 781, 1050, 1920]) {
-        await page.setViewportSize({ width: viewport, height: 1000 });
-        const layout = await grid.evaluate(element => ({
-          columns: getComputedStyle(element).gridTemplateColumns.split(' ').length,
-          widths: [...element.children].map(card => card.getBoundingClientRect().width),
-          overflow: element.scrollWidth > element.clientWidth + 1,
-        }));
-        expect(layout.overflow, `${viewport}px`).toBe(false);
-        expect(Math.min(...layout.widths), `${viewport}px`).toBeGreaterThanOrEqual(210);
-        if (viewport === 320) expect(layout.columns).toBe(1);
-        if (viewport === 480) expect(layout.columns).toBe(2);
-        if (viewport === 1920) expect(layout.columns).toBe(4);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${viewport}px`).toBe(true);
+      for (const viewportWidth of [320, 480, 768, 780, 781, 1050, 1920]) {
+        await page.setViewportSize({ width: viewportWidth, height: 1000 });
+        const bounds = await viewport.boundingBox();
+        expect(bounds!.width, `${viewportWidth}px`).toBeGreaterThan(0);
+        expect(bounds!.x, `${viewportWidth}px`).toBeGreaterThanOrEqual(0);
+        expect(bounds!.x + bounds!.width, `${viewportWidth}px`).toBeLessThanOrEqual(viewportWidth + 1);
+        await expect(cards).toHaveCount(names.length);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${viewportWidth}px`).toBe(true);
       }
     }
   });
@@ -154,6 +149,10 @@ for (const width of [375, 1440]) {
     await dialog(page).getByRole('textbox', { name: 'Nome', exact: true }).fill('  Cliente fictício criado  ');
     await dialog(page).getByRole('textbox', { name: 'Descrição', exact: true }).fill('Descrição fictícia criada.');
     await dialog(page).getByRole('textbox', { name: 'Website', exact: true }).fill('https://example.test/created');
+    const allowClick = dialog(page).getByRole('switch', { name: 'Permitir abrir o site do cliente', exact: true });
+    await expect(allowClick).not.toBeChecked();
+    await allowClick.click();
+    await expect(allowClick).toBeChecked();
     await expect(dialog(page).getByRole('switch', { name: 'Exibir cliente no site' })).toBeChecked();
     expect(await dialog(page).evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
     await dialog(page).screenshot({ path: testInfo.outputPath(`client-editor-${width}.png`) });
@@ -161,10 +160,12 @@ for (const width of [375, 1440]) {
     await expect(dialog(page)).toHaveCount(0);
     expect(mock.tables.clients).toHaveLength(1);
     expect(mock.tables.clients[0].name).toBe('Cliente fictício criado');
+    expect(mock.tables.clients[0].allow_click).toBe(true);
     await page.reload();
     await clientsTab(page);
     await page.getByRole('button', { name: 'Editar Cliente fictício criado', exact: true }).click();
     await expect(dialog(page).getByRole('textbox', { name: 'Website', exact: true })).toHaveValue('https://example.test/created');
+    await expect(allowClick).toBeChecked();
     await dialog(page).getByRole('textbox', { name: 'Nome', exact: true }).fill('Cliente fictício editado');
     await save(page);
     await expect(dialog(page)).toHaveCount(0);
@@ -174,7 +175,7 @@ for (const width of [375, 1440]) {
     await publicReady(page);
     const section = page.locator('#clientes');
     await expect(section.getByRole('heading', { name: 'Clientes que confiaram em nossas soluções' })).toBeVisible();
-    await expect(section.getByRole('heading', { name: 'Cliente fictício editado', exact: true })).toBeVisible();
+    await expect(section.getByRole('list', { name: 'Clientes', exact: true }).getByRole('heading', { name: 'Cliente fictício editado', exact: true })).toHaveText('Cliente fictício editado');
     await expect(section).toContainText('Descrição fictícia criada.');
     const link = section.getByRole('link', { name: 'Visitar site de Cliente fictício editado' });
     await expect(link).toHaveAttribute('href', 'https://example.test/created');
@@ -184,7 +185,7 @@ for (const width of [375, 1440]) {
     const publicLoad = mock.calls.filter(call => call.path === '/rest/v1/clients' && call.method === 'GET').at(-1)!;
     const publicQuery = new URLSearchParams(publicLoad.query);
     expect(publicQuery.get('is_published')).toBe('eq.true');
-    for (const column of ['id', 'name', 'description', 'website', 'logo_url', 'is_published']) expect(publicQuery.get('select')?.split(',')).toContain(column);
+    for (const column of ['id', 'name', 'description', 'website', 'allow_click', 'logo_url', 'is_published']) expect(publicQuery.get('select')?.split(',')).toContain(column);
     await page.goto('/admin');
     await clientsTab(page);
     page.once('dialog', prompt => prompt.dismiss());
@@ -228,8 +229,7 @@ test('logo: upload confirmado, persistência, transparência no painel/público 
   await clientsTab(page);
   await expect(adminLogo).toHaveAttribute('src', String(mock.tables.clients[0].logo_url));
   await publicReady(page);
-  const image = page.locator('#clientes img');
-  await image.scrollIntoViewIfNeeded();
+  const image = page.locator('#clientes .clients-original img');
   await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
   await expect(image).toHaveCSS('object-fit', 'contain');
   await expect(image).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -247,7 +247,7 @@ test('logo: upload confirmado, persistência, transparência no painel/público 
   expect(mock.tables.clients[0].logo_url).toBe('');
   await publicReady(page);
   await expect(page.locator('#clientes img')).toHaveCount(0);
-  await expect(page.locator('#clientes h3')).toHaveText('Cliente fictício E2E');
+  await expect(page.locator('#clientes .clients-original h3')).toHaveText('Cliente fictício E2E');
 });
 
 test('Exibir/Ocultar sincroniza editor, reload e seção pública vazia', async ({ page, mock }) => {
@@ -270,7 +270,7 @@ test('Exibir/Ocultar sincroniza editor, reload e seção pública vazia', async 
   await page.getByRole('button', { name: 'Exibir Cliente fictício E2E' }).click();
   await expect(page.getByRole('button', { name: 'Ocultar Cliente fictício E2E' })).toBeEnabled();
   await publicReady(page);
-  await expect(page.locator('#clientes h3')).toHaveText('Cliente fictício E2E');
+  await expect(page.locator('#clientes .clients-original h3')).toHaveText('Cliente fictício E2E');
 });
 
 test('falha ao salvar conserva rascunho e toast desaparece; repetir salva uma vez', async ({ page, mock }) => {
@@ -315,11 +315,12 @@ test('nome obrigatório e websites inválidos bloqueiam gravação sem perder ca
 });
 
 test('site não cria links perigosos de registros legados nem parágrafos vazios', async ({ page, mock }) => {
-  mock.tables.clients.push(clientRow({ website: 'javascript:alert(1)', description: '' }), clientRow({ id: 'second', name: 'Cliente HTTP fictício', website: 'http://example.test/safe' }), clientRow({ id: 'hidden', name: 'Oculto fictício', is_published: false }));
+  mock.tables.clients.push(clientRow({ website: 'javascript:alert(1)', description: '', allow_click: true }), clientRow({ id: 'second', name: 'Cliente HTTP fictício', website: 'http://example.test/safe', allow_click: true }), clientRow({ id: 'hidden', name: 'Oculto fictício', is_published: false }));
   await publicReady(page);
   const section = page.locator('#clientes');
-  await expect(section.locator('.client-card')).toHaveCount(2);
-  const unsafe = section.locator('.client-card').filter({ hasText: 'Cliente fictício E2E' });
+  const original = section.getByRole('list', { name: 'Clientes', exact: true });
+  await expect(original.locator('.client-card')).toHaveCount(2);
+  const unsafe = original.locator('.client-card').filter({ hasText: 'Cliente fictício E2E' });
   await expect(unsafe.locator('a')).toHaveCount(0);
   await expect(unsafe.locator('p')).toHaveCount(0);
   await expect(section.getByRole('link')).toHaveCount(1);

@@ -114,11 +114,18 @@ for (const layout of layouts) {
       const image = cards.nth(0).locator('.project-public-logo');
       await expect(image).toHaveAttribute('src', logo);
       await expect(image).toHaveAttribute('alt', '');
-      const logoSize = width <= 780 ? '36px' : '44px';
-      await expect(image).toHaveCSS('width', logoSize);
-      await expect(image).toHaveCSS('height', logoSize);
-      await expect(cards.nth(1).locator('.project-public-mark')).toHaveCSS('width', logoSize);
-      await expect(cards.nth(1).locator('.project-public-mark')).toHaveCSS('height', logoSize);
+      const logoSize = width <= 780 ? '48px' : '56px';
+      const logoFrame = cards.nth(0).locator('.project-public-logo-frame');
+      await expect(logoFrame).toHaveClass(/project-public-logo--compact/);
+      await expect(logoFrame).toHaveCSS('width', logoSize);
+      await expect(logoFrame).toHaveCSS('height', logoSize);
+      const fallbackSize = width <= 780 ? '36px' : '44px';
+      await expect(cards.nth(1).locator('.project-public-mark')).toHaveCSS('width', fallbackSize);
+      await expect(cards.nth(1).locator('.project-public-mark')).toHaveCSS('height', fallbackSize);
+      for (const icon of await cards.locator('.project-stack .technology-icon').all()) {
+        await expect(icon).toHaveCSS('width', width <= 780 ? '22px' : '24px');
+        await expect(icon).toHaveCSS('height', width <= 780 ? '22px' : '24px');
+      }
       await expect.poll(() => image.evaluate(async (img: HTMLImageElement) => {
         if (!img.complete || !img.naturalWidth) return false;
         await img.decode();

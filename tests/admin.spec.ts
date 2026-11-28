@@ -77,11 +77,11 @@ for (const draft of drafts) {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel(draft.field, { exact: true })).toHaveValue('Draft preservado E2E');
     expect(mock.tables[draft.table][0][draft.key]).toBe(before);
-    await expect(page.getByRole('status')).toHaveCount(0);
+    await expect(page.locator('.admin-toast[role="status"]')).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: 'Salvar alterações', exact: true })).toBeEnabled();
     await dialog.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole('status')).toHaveText('Alterações salvas.');
+    await expect(page.locator('.admin-toast[role="status"]')).toHaveText('Alterações salvas.');
     expect(mock.tables[draft.table][0][draft.key]).toBe('Draft preservado E2E');
   });
 }

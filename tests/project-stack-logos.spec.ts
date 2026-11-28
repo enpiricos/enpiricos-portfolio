@@ -55,6 +55,16 @@ for (const width of [375, 768, 1280, 1440, 1920]) {
     await expect(cards).toHaveCount(7);
     await expect(cards.locator('.project-stack')).toHaveText(Array(7).fill(''));
     await expect(cards.locator('.project-stack [role="img"]')).toHaveCount(7 * labels.length);
+    for (const icon of await cards.first().locator('.project-stack .technology-icon, .project-stack .technology-icon__graphic').all()) {
+      await expect(icon).toHaveCSS('width', width <= 780 ? '22px' : '24px');
+      await expect(icon).toHaveCSS('height', width <= 780 ? '22px' : '24px');
+    }
+    const logoFrame = cards.first().locator('.project-public-logo-frame');
+    await expect(logoFrame).toHaveClass(/project-public-logo--wide/);
+    await expect(logoFrame).toHaveCSS('height', width <= 780 ? '52px' : '64px');
+    const frameBox = (await logoFrame.boundingBox())!;
+    expect(frameBox.width).toBeGreaterThan(width <= 780 ? 48 : 56);
+    expect(frameBox.width).toBeLessThanOrEqual(180);
     {
       const card = cards.first();
       const stack = card.locator('.project-stack');

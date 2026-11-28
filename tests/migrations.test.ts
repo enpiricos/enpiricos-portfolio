@@ -13,6 +13,7 @@ const presentation = "migrations/20261128000100_site_presentation.sql";
 const engagements = "migrations/20261128000200_clients_experiences_order.sql";
 const experienceTotal = "migrations/20261128000300_public_experience_total.sql";
 const siteEditor = "migrations/20261128000400_site_editor.sql";
+const clientClick = "migrations/20261128000500_client_click_permission.sql";
 async function database() {
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(`
@@ -43,6 +44,7 @@ test("migrations têm versões únicas e sequência de dependências válida", a
     "20261128000200_clients_experiences_order.sql",
     "20261128000300_public_experience_total.sql",
     "20261128000400_site_editor.sql",
+    "20261128000500_client_click_permission.sql",
   ]);
 });
 
@@ -283,6 +285,27 @@ test("milestones públicos revelam anos e resumo limitado de ocultas válidas se
   } finally { await db.close(); }
 }, 30_000);
 
+test("clientes só permitem navegação por escolha explícita sem reescrever dados existentes", async () => {
+  const db = await database();
+  try {
+    const files = (await readdir(new URL("../supabase/migrations/", import.meta.url))).filter(file => file.endsWith('.sql')).sort();
+    for (const file of files.filter(file => !clientClick.endsWith('/' + file))) await db.exec(await sql('migrations/' + file));
+    await db.exec("insert into clients(name,website,is_published) values ('Cliente original','https://example.test',true)");
+    await db.exec(await sql(clientClick));
+    expect((await db.query("select name,website,is_published from clients")).rows).toEqual([{ name: 'Cliente original', website: 'https://example.test', is_published: true }]);
+    expect((await db.query("select allow_click from clients")).rows).toEqual([{ allow_click: false }]);
+    await expect(db.exec("update clients set allow_click=null")).rejects.toThrow();
+    await db.exec("update clients set allow_click=true");
+    const before = (await db.query("select * from clients order by id")).rows;
+    await db.exec(await sql(clientClick));
+    await db.exec(await sql(clientClick));
+    expect((await db.query("select * from clients order by id")).rows).toEqual(before);
+    await db.exec("set role anon");
+    expect((await db.query("select name,allow_click from clients")).rows).toEqual([{ name: 'Cliente original', allow_click: true }]);
+    await expect(db.exec("insert into clients(name) values ('Não permitido')")).rejects.toThrow();
+  } finally { await db.close(); }
+}, 30_000);
+
 test("Preview vazio inicializa só pelas migrations, na ordem real, sem depender de schema.sql manual", async () => {
   const db = await database();
   try {
@@ -293,7 +316,7 @@ test("Preview vazio inicializa só pelas migrations, na ordem real, sem depender
       await db.exec(await sql("migrations/" + file));
       await db.query("insert into supabase_migrations.schema_migrations(version) values ($1)", [file.split("_")[0]]);
     }
-    expect((await db.query("select version from supabase_migrations.schema_migrations")).rows).toHaveLength(10);
+    expect((await db.query("select version from supabase_migrations.schema_migrations")).rows).toHaveLength(11);
     expect((await db.query("select projects_order,sections_order from site_content where id='main'")).rows).toEqual([{ projects_order: [], sections_order: ['apresentacao','conhecimentos','sobre','clientes','projetos','experiencias','processo','contato'] }]);
     expect((await db.query("select * from clients")).rows).toEqual([]);
     expect((await db.query("select * from experiences")).rows).toEqual([]);

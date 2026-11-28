@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -51,9 +52,10 @@ import {
   faWhatsapp,
   faYoutube,
 } from "@fortawesome/free-brands-svg-icons";
-import { TechnologyIcon, technologyIcons, technologyMatchesQuery } from "./components/TechnologyIcon";
+import { TechnologyIcon, technologyIcons, technologyMatchesQuery, canonicalTechnologyName } from "./components/TechnologyIcon";
 import { BuildVersion } from "./components/BuildVersion";
 import { ProjectTechnologyPicker } from "./components/ProjectTechnologyPicker";
+import { RegisteredKnowledge, type RegisteredKnowledgeItem } from "./components/RegisteredKnowledge";
 import { findKnowledgeDuplicate } from "./lib/knowledgeDuplicates";
 import { defaultPresentation, publishPresentation, resolvePresentation, type ProjectLayout } from "./lib/sitePresentation";
 import { defaultSectionOrder, orderProjects, resolveSiteOrder, sectionLabels, type SiteOrder, type SectionId } from "./lib/siteOrder";
@@ -91,6 +93,10 @@ type Tool = {
   sort_order: number;
   is_published: boolean;
 };
+type KnowledgeEditorRequest = (
+  | { kind: "projects"; item?: Project }
+  | { kind: "tools"; item?: Tool }
+) & { launcher?: HTMLElement | null };
 type Company = {
   id: string;
   legal_name: string;
@@ -372,16 +378,18 @@ export function Modal({
   close,
   children,
   busy = false,
+  restoreFocusTo,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
   busy?: boolean;
+  restoreFocusTo?: HTMLElement | null;
 }) {
   const titleId = useId();
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
+    const previous = restoreFocusTo ?? (document.activeElement as HTMLElement | null);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     panel.current?.focus();
@@ -586,15 +594,27 @@ export function IconPicker({
   name,
   url,
   select,
+  tools = [],
 }: {
   name?: string;
   url?: string;
   select: (name: string) => void;
+  tools?: readonly RegisteredKnowledgeItem[];
 }) {
   const [search, setSearch] = useState("");
-  const options = technologyIcons.filter((icon) =>
+  const options = useMemo(() => technologyIcons.filter((icon) =>
     technologyMatchesQuery(icon.name, search),
-  );
+  ), [search]);
+  const usedIcons = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const tool of tools) {
+      if (tool.icon_url?.trim()) continue;
+      const icon = canonicalTechnologyName(tool.icon_name?.trim() || tool.icon?.trim() || tool.name || "");
+      if (icon) counts.set(icon, (counts.get(icon) || 0) + 1);
+    }
+    return counts;
+  }, [tools]);
+  const selectedName = canonicalTechnologyName(name || "") || name;
   return (
     <section className="icon-selector" aria-label="Escolha um ícone">
       <Field name="category" label="Escolha um ícone">
@@ -605,6 +625,7 @@ export function IconPicker({
           onChange={(e) => setSearch(e.target.value)}
         />
       </Field>
+      {tools.length > 0 && <p className="icon-usage-help">O selo ✓ indica ícone já usado. Conhecimentos com nomes distintos podem usar o mesmo ícone.</p>}
       <div className="icon-catalog">
         {[...new Set(options.map((icon) => icon.category))].map((category) => (
           <div className="icon-picker-group" key={category}>
@@ -616,12 +637,14 @@ export function IconPicker({
                   <button
                     type="button"
                     key={icon.name}
-                    title={icon.name}
+                    title={icon.name + (usedIcons.has(icon.name) ? ` · Já usado em ${usedIcons.get(icon.name)} conhecimento(s)` : "")}
                     aria-label={icon.name}
-                    aria-pressed={!url && name === icon.name}
+                    aria-description={usedIcons.has(icon.name) ? `Já usado em ${usedIcons.get(icon.name)} conhecimento(s)` : undefined}
+                    aria-pressed={!url && selectedName === icon.name}
                     onClick={() => select(icon.name)}
                   >
                     <TechnologyIcon name={icon.name} />
+                    {usedIcons.has(icon.name) && <span className="icon-usage-badge" aria-hidden="true">✓</span>}
                   </button>
                 ))}
             </div>
@@ -663,6 +686,9 @@ export default function AdminApp() {
   const [editing, setEditing] = useState<string | null>(null);
   const [projectForm, setProjectForm] = useState(emptyProject);
   const [toolForm, setToolForm] = useState(emptyTool);
+  const [loadingKnowledge, setLoadingKnowledge] = useState(false);
+  const [editorLoadFailure, setEditorLoadFailure] = useState<KnowledgeEditorRequest | null>(null);
+  const editorLauncher = useRef<HTMLElement | null>(null);
   const [companyForm, setCompanyForm] = useState(emptyCompany);
   const [developerForm, setDeveloperForm] = useState(emptyDeveloper);
   const [contentForm, setContentForm] = useState(emptyContent);
@@ -754,6 +780,7 @@ export default function AdminApp() {
           setRecoveryMode(current => current === "verified" ? "invalid" : current);
           setAuthorized(false);
           setModal(null);
+          setEditorLoadFailure(null);
         }
       }
     });
@@ -947,30 +974,55 @@ export default function AdminApp() {
     });
   }
   function openProject(project?: Project) {
-    if (busy || loadError) return;
-    setEditing(project?.id ?? null);
-    setProjectForm(
-      project
-        ? recordDraft(project, emptyProject)
-        : {
-            ...emptyProject,
-            sort_order: Math.max(0, ...projects.map((p) => p.sort_order)) + 1,
-          },
-    );
-    setModal("projects");
+    openKnowledgeEditor({ kind: "projects", item: project });
   }
   function openTool(tool?: Tool) {
-    if (busy || loadError) return;
-    setEditing(tool?.id ?? null);
-    setToolForm(
-      tool
-        ? recordDraft(tool, emptyTool)
-        : {
+    openKnowledgeEditor({ kind: "tools", item: tool });
+  }
+  function openKnowledgeEditor(request: KnowledgeEditorRequest) {
+    if (busy || loadingData || loadError || modal) return;
+    const active = document.activeElement;
+    const launcher = request.launcher?.isConnected ? request.launcher
+      : active instanceof HTMLElement ? active : null;
+    void run(async () => {
+      const revision = authRevision.current;
+      setLoadingKnowledge(true);
+      try {
+        if (!supabase) throw new Error("Conexão não configurada.");
+        const latest = await supabase.from("tools")
+          .select("id,name,category,icon,icon_name,icon_url,is_published,sort_order")
+          .order("created_at").order("id");
+        if (latest.error) throw latest.error;
+        if (!Array.isArray(latest.data)) throw new Error("Consulta sem confirmação dos dados.");
+        if (revision !== authRevision.current) return;
+        const records = latest.data as Tool[];
+        setTools(records);
+        if (request.kind === "projects") {
+          setProjectForm(request.item ? recordDraft(request.item, emptyProject) : {
+            ...emptyProject,
+            sort_order: Math.max(0, ...projects.map(project => project.sort_order)) + 1,
+          });
+        } else {
+          const id = request.item?.id;
+          const current = id ? records.find(tool => tool.id === id) : undefined;
+          if (request.item && !current) throw new Error("Este conhecimento não está mais cadastrado. Recarregue o painel.");
+          setToolForm(current ? recordDraft(current, emptyTool) : {
             ...emptyTool,
-            sort_order: Math.max(0, ...tools.map((t) => t.sort_order)) + 1,
-          },
-    );
-    setModal("tools");
+            sort_order: Math.max(0, ...records.map(tool => tool.sort_order)) + 1,
+          });
+        }
+        setEditing(request.item?.id ?? null);
+        setEditorLoadFailure(null);
+        editorLauncher.current = launcher;
+        setModal(request.kind);
+      } catch (error) {
+        if (revision !== authRevision.current) return;
+        setEditorLoadFailure({ ...request, launcher });
+        throw new Error("Não foi possível atualizar os conhecimentos. " + errorText(error));
+      } finally {
+        setLoadingKnowledge(false);
+      }
+    });
   }
   function openProfile(kind: "company" | "developer" | "content") {
     if (busy || loadError) return;
@@ -1340,6 +1392,13 @@ export default function AdminApp() {
             Sessão protegida
           </span>
         </header>
+        {loadingKnowledge && <p role="status">Atualizando conhecimentos cadastrados…</p>}
+        {editorLoadFailure && !loadError && <section className="admin-panel" role="alert">
+          <h2>Atualize os conhecimentos antes de abrir o editor</h2>
+          <p>Tente novamente para carregar os cadastros atuais.</p>
+          <button type="button" className="admin-secondary" disabled={busy}
+            onClick={() => openKnowledgeEditor(editorLoadFailure)}>Tentar abrir novamente</button>
+        </section>}
         {loadError ? (
           <section className="admin-panel" role="alert">
             <h2>Não foi possível carregar os dados</h2>
@@ -1588,6 +1647,7 @@ export default function AdminApp() {
       {modal && (
         <Modal
           busy={busy}
+          restoreFocusTo={modal === "projects" || modal === "tools" ? editorLauncher.current : undefined}
           title={
             modal === "projects"
               ? editing
@@ -1707,6 +1767,7 @@ export default function AdminApp() {
               )}
               {modal === "tools" && (
                 <>
+                  {!editing && <RegisteredKnowledge tools={tools} />}
                   <div className="form-row">
                     <Field name="name" label="Nome (opcional)">
                       <input
@@ -1731,6 +1792,7 @@ export default function AdminApp() {
                     </Field>
                   </div>
                   <IconPicker
+                    tools={tools}
                     name={toolForm.icon_name}
                     url={toolForm.icon_url}
                     select={(name) =>

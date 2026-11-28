@@ -52,9 +52,55 @@
   flex: none;
 }
 
-.project-list .project-public-logo,
+.project-list .project-public-logo-frame,
 .project-list .project-public-mark {
   background: transparent;
+  flex: none;
+}
+
+.project-list .project-public-logo-frame {
+  --project-logo-height: 56px;
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  width: 56px;
+  height: var(--project-logo-height);
+  max-width: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+.project-list .project-public-logo-frame.project-public-logo--wide {
+  --project-logo-height: 64px;
+  width: min(180px, 100%);
+}
+
+.project-layout-list .project-public-logo--wide {
+  max-width: 35%;
+}
+
+.project-list .project-public-logo-content {
+  aspect-ratio: var(--project-logo-ratio);
+  display: block;
+  flex: none;
+  overflow: hidden;
+  position: relative;
+  width: min(100%, calc(var(--project-logo-height) * var(--project-logo-ratio)));
+}
+
+.project-list .project-public-logo-content > .project-public-logo {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  display: block;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  object-position: center;
+  position: absolute;
+}
+
+.project-list .project-public-mark {
   width: 44px;
   height: 44px;
 }
@@ -65,7 +111,16 @@
 }
 
 @media (max-width: 780px) {
-  .project-list .project-public-logo,
+  .project-list .project-public-logo-frame {
+    --project-logo-height: 48px;
+    width: 48px;
+  }
+
+  .project-list .project-public-logo-frame.project-public-logo--wide {
+    --project-logo-height: 52px;
+    width: min(180px, 100%);
+  }
+
   .project-list .project-public-mark {
     width: 36px;
     height: 36px;
@@ -73,6 +128,7 @@
 }
 
 .project-list .project-stack {
+  --project-technology-size: 24px;
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
@@ -82,6 +138,23 @@
 
 .project-list .project-stack .technology-icon {
   color: inherit;
+}
+
+.project-list .project-stack .technology-icon,
+.project-list .project-stack .technology-icon > .technology-icon__graphic {
+  flex: 0 0 var(--project-technology-size);
+  width: var(--project-technology-size);
+  height: var(--project-technology-size);
+  min-width: var(--project-technology-size);
+  min-height: var(--project-technology-size);
+  max-width: var(--project-technology-size);
+  max-height: var(--project-technology-size);
+}
+
+@media (max-width: 780px) {
+  .project-list .project-stack {
+    --project-technology-size: 22px;
+  }
 }
 
 .project-layout-grid .project-card {
@@ -186,6 +259,10 @@
 }
 
 @media (max-width: 600px) {
+  .project-layout-list .project-public-logo--wide {
+    max-width: 100%;
+  }
+
   .project-list .project-title {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

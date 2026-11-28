@@ -53,7 +53,7 @@ export function ExperienceSection({ experiences, totalDays, milestones, id = "ex
             <small>Datas inicial e final incluídas; anos e meses aproximados.</small>
           </div>
         </div>}
-        {periods.length > 0 && <div className="experience-milestones-scroll" role="region" aria-label="Períodos da trajetória profissional" tabIndex={0}>
+        {periods.length > 0 && <div className="experience-milestones-wrap" role="group" aria-label="Períodos da trajetória profissional">
           <ol className="experience-milestones" aria-label="Períodos de experiência">
             {periods.map(period => <li className="experience-milestone" key={JSON.stringify([period.start_year, period.end_year, period.is_current, period.summary])}>
               <p className="experience-milestone-period">

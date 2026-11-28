@@ -5,8 +5,8 @@ import type { AdminUi } from "./AdminUi";
 import { safeClientWebsite, type Client } from "./ClientsSection";
 import "./ClientManager.css";
 
-type Draft = Pick<Client, "name" | "description" | "website" | "logo_url" | "is_published">;
-const emptyDraft: Draft = { name: "", description: "", website: "", logo_url: "", is_published: true };
+type Draft = Pick<Client, "name" | "description" | "website" | "logo_url" | "is_published"> & { allow_click: boolean };
+const emptyDraft: Draft = { name: "", description: "", website: "", logo_url: "", is_published: true, allow_click: false };
 const messageOf = (error: unknown) => error && typeof error === "object" && "message" in error
   ? String(error.message) : "Não foi possível concluir a operação. Tente novamente.";
 const unavailable = (error: unknown) => {
@@ -27,6 +27,7 @@ export function ClientManager({ ui, notify }: { ui: AdminUi; notify: (message: s
   const [editor, setEditor] = useState<{ id?: string } | null>(null);
   const [draft, setDraft] = useState<Draft>({ ...emptyDraft });
   const visibilityHelp = useId();
+  const clickHelp = useId();
 
   // Disabling a focused form control can send focus to body. Restore it once
   // the controls are enabled again so the shared modal keeps handling Escape.
@@ -83,6 +84,7 @@ export function ClientManager({ ui, notify }: { ui: AdminUi; notify: (message: s
     setDraft(client ? {
       name: client.name ?? "", description: client.description ?? "", website: client.website ?? "",
       logo_url: client.logo_url ?? "", is_published: client.is_published,
+      allow_click: client.allow_click === true,
     } : { ...emptyDraft });
     setEditor(client ? { id: client.id } : {});
   }
@@ -101,6 +103,7 @@ export function ClientManager({ ui, notify }: { ui: AdminUi; notify: (message: s
         : await supabase.from("clients").insert(payload).select("*").single();
       if (result.error) throw result.error;
       if (!result.data?.id || (editor.id && result.data.id !== editor.id)) throw new Error("O banco não confirmou o cliente salvo. Tente novamente.");
+      if (result.data.allow_click !== payload.allow_click) throw new Error("O banco não confirmou a permissão de abrir o site do cliente. Tente novamente.");
       if (!mounted.current) return;
       const saved = result.data as Client;
       setClients(current => editor.id ? current.map(client => client.id === saved.id ? saved : client) : [...current, saved]);
@@ -173,6 +176,7 @@ export function ClientManager({ ui, notify }: { ui: AdminUi; notify: (message: s
             <Field name="name" label="Nome"><input value={draft.name} required onChange={event => setDraft(current => ({ ...current, name: event.target.value }))} /></Field>
             <Field name="description" label="Descrição"><textarea value={draft.description} onChange={event => setDraft(current => ({ ...current, description: event.target.value }))} /></Field>
             <Field name="website" label="Website"><input type="url" inputMode="url" placeholder="https://" value={draft.website} onChange={event => setDraft(current => ({ ...current, website: event.target.value }))} /></Field>
+            <div className="visibility-control client-click-control"><button type="button" className="visibility-switch" role="switch" aria-label="Permitir abrir o site do cliente" aria-checked={draft.allow_click} aria-describedby={clickHelp} onClick={() => setDraft(current => ({ ...current, allow_click: !current.allow_click }))}><span>{draft.allow_click ? <Check /> : <X />}</span></button><div><strong>Permitir abrir o site do cliente</strong><p id={clickHelp}>{draft.allow_click ? "Ativado: a logo abre o website em uma nova aba, se houver um endereço válido." : "Desativado: a logo não abre o website, mesmo com endereço cadastrado."} A alteração será aplicada ao salvar.</p></div></div>
             <ImageUpload label="Logo do cliente" url={draft.logo_url} onUpload={upload} onRemove={() => { if (!lock.current) setDraft(current => ({ ...current, logo_url: "" })); }} />
             <p className="client-upload-help">PNG, JPG, WebP ou SVG, até 5 MB. A logo mantém suas proporções e transparência. Salve para aplicar o envio ou a remoção.</p>
             <div className="visibility-control"><button type="button" className="visibility-switch" role="switch" aria-label="Exibir cliente no site" aria-checked={draft.is_published} aria-describedby={visibilityHelp} onClick={() => setDraft(current => ({ ...current, is_published: !current.is_published }))}><span>{draft.is_published ? <Check /> : <X />}</span></button><div><strong>{draft.is_published ? "Exibido no site" : "Oculto do site"}</strong><p id={visibilityHelp}>Mostra ou oculta este cliente na seção pública. A alteração será aplicada ao salvar.</p></div></div>

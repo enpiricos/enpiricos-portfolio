@@ -1,37 +1,26 @@
-.experience-milestones-scroll {
+.experience-milestones-wrap {
   box-sizing: border-box;
   margin-top: 32px;
   max-width: 100%;
   min-width: 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  padding: 8px 4px 18px;
-  scroll-padding-inline: 4px;
-  scroll-snap-type: x proximity;
-  scrollbar-color: #7799d5 #edf3ff;
-}
-.experience-milestones-scroll:focus-visible {
-  border-radius: 8px;
-  outline: 3px solid #0055f0;
-  outline-offset: 2px;
+  padding: 8px 0 18px;
 }
 .experience-milestones {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
   list-style: none;
   margin: 0;
-  min-width: 100%;
+  min-width: 0;
   padding: 0;
-  width: max-content;
+  row-gap: 24px;
 }
 .experience-milestone {
   box-sizing: border-box;
-  flex: 1 0 240px;
   min-width: 0;
-  padding: 34px 24px 20px;
+  padding: 34px 16px 20px;
   position: relative;
-  scroll-snap-align: start;
-  width: 240px;
 }
+/* Adjacent steps join across each row; every wrapped row gets its own line. */
 .experience-milestone::before {
   background: #cbdaf5;
   content: "";
@@ -48,7 +37,7 @@
   box-sizing: border-box;
   content: "";
   height: 20px;
-  left: 24px;
+  left: 16px;
   position: absolute;
   top: 2px;
   width: 20px;
@@ -57,7 +46,7 @@
   color: #344258;
   font: 500 17px/1.7 "DM Mono", monospace;
   margin: 0;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .experience-milestone-summary {
   color: #526075;
@@ -67,8 +56,8 @@
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
-@media (max-width: 600px) {
-  .experience-milestones-scroll { scroll-snap-type: x mandatory; }
-  .experience-milestone { flex-basis: 240px; padding-inline: 18px; }
-  .experience-milestone::after { left: 18px; }
+@media (max-width: 780px) {
+  .experience-milestones {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  }
 }

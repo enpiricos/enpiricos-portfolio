@@ -6,7 +6,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 });
 
 for (const width of [375, 1440]) {
-  test(`logos menores e timeline com resumo seguro em ${width}px`, async ({ page, mock }, testInfo) => {
+  test(`logos proporcionais, tecnologias compactas e timeline com resumo seguro em ${width}px`, async ({ page, mock }, testInfo) => {
     await page.setViewportSize({ width, height: 950 });
     mock.tables.site_content[0].projects_layout = 'grid';
     mock.storage.set('project.svg', Buffer.from(LOGO_SVG));
@@ -20,14 +20,18 @@ for (const width of [375, 1440]) {
       { id: 'private', company: 'Empresa confidencial', role: 'Cargo confidencial', description: 'Descrição confidencial', start_date: '2023-12-01', end_date: '2023-12-31', is_published: false },
     ];
     await publicReady(page);
-    const dimension = `${width <= 780 ? 36 : 44}px`;
-    for (const icon of [page.locator('.project-public-logo'), page.locator('.project-public-mark')]) {
-      await expect(icon).toHaveCSS('width', dimension);
-      await expect(icon).toHaveCSS('height', dimension);
-    }
+    const frame = page.locator('.project-public-logo-frame');
+    await expect(frame).toHaveClass(/project-public-logo--compact/);
+    await expect(frame).toHaveCSS('width', width <= 780 ? '48px' : '56px');
+    await expect(frame).toHaveCSS('height', width <= 780 ? '48px' : '56px');
+    await expect(page.locator('.project-public-mark')).toHaveCSS('width', width <= 780 ? '36px' : '44px');
+    await expect(page.locator('.project-public-mark')).toHaveCSS('height', width <= 780 ? '36px' : '44px');
     await expect(page.locator('.project-public-logo')).toHaveCSS('object-fit', 'contain');
     await expect(page.locator('.project-public-mark > svg')).toHaveCSS('width', '20px');
-    for (const icon of await page.locator('.project-stack .technology-icon').all()) await expect(icon).toHaveCSS('width', '32px');
+    for (const icon of await page.locator('.project-stack .technology-icon').all()) {
+      await expect(icon).toHaveCSS('width', width <= 780 ? '22px' : '24px');
+      await expect(icon).toHaveCSS('height', width <= 780 ? '22px' : '24px');
+    }
     const section = page.locator('#experiencias');
     await expect(section.locator('.experience-entry h3')).toHaveText(['Arquitetura', 'Desenvolvimento', 'Engenharia de integrações']);
     await expect(section.locator('.experience-highlight strong')).toHaveText('1 mês e 14 dias de experiência');
