@@ -50,6 +50,7 @@ import {
 } from "@fortawesome/free-brands-svg-icons";
 import { TechnologyIcon, technologyIcons, technologyMatchesQuery } from "./components/TechnologyIcon";
 import { BuildVersion } from "./components/BuildVersion";
+import { ProjectTechnologyPicker } from "./components/ProjectTechnologyPicker";
 import { supabase, supabaseConfigured, updateRecoveryPassword } from "./lib/supabase";
 import { formatCnpj, formatPhone, formatCep, states } from "./lib/formats";
 import { clearRecoveryUrl, hasRecoveryCallback, hasRecoveryError, hasRecoveryMethod, recoveryPending, setRecoveryPending } from "./lib/authRecovery";
@@ -124,7 +125,7 @@ type Content = {
 type Tab = "projects" | "company" | "developer" | "content" | "tools";
 type Notice = { id: number; text: string; error: boolean };
 const projectCategories = [
-  "Aplicação", "Web", "Mobile", "API", "Automação", "Dados e IA", "Outros",
+  "Aplicação", "Web", "Mobile", "API", "Integração", "Automação", "Dados e IA", "Outros",
 ];
 const toolCategories = [
   "Ferramenta", "Frontend", "Backend", "Banco de dados", "DevOps", "Design",
@@ -1544,18 +1545,8 @@ export default function AdminApp() {
                       required
                     />
                   </Field>
-                  <div className="form-row">
-                    <Field name="stack" label="Tecnologias">
-                      <input
-                        value={projectForm.stack}
-                        onChange={(e) =>
-                          setProjectForm({
-                            ...projectForm,
-                            stack: e.target.value,
-                          })
-                        }
-                      />
-                    </Field>
+                  <ProjectTechnologyPicker tools={tools} value={projectForm.stack}
+                    onChange={(stack) => setProjectForm((current) => ({ ...current, stack }))} />
                     <Field name="href" label="Link do projeto">
                       <input
                         type="url"
@@ -1569,7 +1560,6 @@ export default function AdminApp() {
                         required
                       />
                     </Field>
-                  </div>
                   <ImageUpload
                     label="Enviar logo do projeto"
                     url={projectForm.logo_url}

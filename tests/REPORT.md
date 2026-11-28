@@ -1,5 +1,13 @@
 # Validação E2E — atualizada em 28/11/2026
 
+## Integração e tecnologias múltiplas — 28/11/2026
+
+Adicionada Categoria Integração no projeto e substituído o campo livre por seleção múltipla entre Conhecimentos cadastrados. Sem migration: nomes novos são serializados em JSON na coluna text existente, e o site formata essa representação; strings legadas são preservadas sem regravação se a seleção não mudar. Registros ocultos e somente com ícone também são opções. Tecnologias legadas continuam disponíveis até fechar o modal para permitir desfazer a desmarcação.
+
+Build e TypeScript dos testes aprovados, mantendo o aviso não bloqueante de tamanho do chunk. Quatro regressões de categorias/legado/logo de projeto aprovadas em uma execução de 36,9s (porta 4193). Sete cenários específicos de seleção múltipla em validação (porta 4192). A primeira fixture precisou colocar o ID duplicado após o original para tornar a ordem determinística; a rodada seguinte detectou o desaparecimento da opção legada ao desmarcar, corrigido mantendo a opção durante a edição. Capturas em 375/1440 px revisadas visualmente, com checkboxes nativos de 20px, sem campos altos vazios ou overflow horizontal. Não houve alteração no banco real.
+
+Rodada final concluída: **7/7 aprovados em 32,5s**, [project-technologies-verified-report.json](./.artifacts/project-technologies-verified-report.json). Inclui seleção/salvar/reabrir/reload/público em 375/1440px, valores legados preservados/removidos, possibilidade de desfazer a desmarcação, conhecimentos ocultos, duplicados e somente imagem, busca sem resultado, vazio, nomes com delimitadores e falha de gravação seguida de repetição. Total de 11 testes focados aprovados em duas execuções; publicação ainda em andamento.
+
 ## Bio pública e catálogo — 28/11/2026
 
 Oito cenários de Bio aprovados em uma rodada focada de 44,2s, porta 4189, um worker. Evidência: [about-bio-verified-final-report.json](./.artifacts/about-bio-verified-final-report.json). Cobrem salvar/reabrir/recarregar/exibir em 375/1440px, manutenção dos textos Sobre, quebras de linha, HTML exibido como texto, valores vazios/nulos, limpeza e falha de gravação com rascunho preservado. Capturas revisadas visualmente. O primeiro teste reproduziu os destaques fixos; rodadas intermediárias foram interrompidas para isolar HMR e corrigir o seletor da textarea para seu papel acessível textbox. Não representam execuções integrais da suíte.
@@ -9,6 +17,8 @@ Build e TypeScript dos testes aprovados após a correção da Bio. Nenhuma migra
 O catálogo agora tem 167 opções, com busca por aliases/acentos e seis categorias adicionais de habilidades. Dois testes antigos de SVGs/Oracle e upload substituído por marca passaram em 23s totais; três cenários de categorias de Conhecimentos passaram em 46,3s. Build conjunto e TypeScript dos testes aprovados. O Vite avisa sobre chunk JS acima de 500kB (525,90kB, 179,05kB gzip); é um aviso de tamanho, não erro de build. A rodada específica das opções novas ainda precisa concluir.
 
 Rodada final das opções novas concluída: **3/3 aprovados em 1,6min**, porta 4190, um worker. Cenários de 375px (42,1s), 1440px (46,8s) e helper (1,7s). Cobertura e inventário em [TECHNOLOGY_CATALOG.md](../docs/TECHNOLOGY_CATALOG.md). Capturas de seletor em ambas as larguras revisadas. Rodadas preparatórias corrigiram a ordenação lexicográfica da fixture, o label da prévia e frações de pixel do marquee animado. Total: 16 testes focados aprovados em rodadas separadas, não uma suíte integral local. Publicação ainda depende de conferência remota.
+
+Publicação posteriormente confirmada no commit `e3baaa9`: Vercel sucesso; domínio e alias confirmam build `1795877414 · e3baaa9` e builtAt `2026-11-28T14:50:14.842Z`. Em Chromium real, somente leitura, a Bio do Sobre foi comparada à resposta pública do perfil: igualdade confirmada (198 caracteres) e zero destaques fixos. [Captura publicada](./.artifacts/published-about-bio.png) revisada. Verify e Supabase Preview ainda estavam em andamento nesta consulta; não houve login nem gravação de dados reais.
 
 Confirmação posterior do commit anterior `ec74d70`: o job `140714328625` concluiu build, banco e **90/90 E2E** em uma execução de 3,6min. Esse resultado foi lido dos logs do GitHub Actions; não comprova as alterações atuais.
 

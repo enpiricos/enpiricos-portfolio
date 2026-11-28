@@ -26,6 +26,7 @@ import { supabase } from "./lib/supabase";
 import { hasRecoveryCallback } from "./lib/authRecovery";
 import { TechnologyIcon } from "./components/TechnologyIcon";
 import { BuildVersion } from "./components/BuildVersion";
+import { formatProjectStack } from "./lib/projectTechnologies";
 
 type Project = {
   number: string;
@@ -472,7 +473,7 @@ function App() {
                       <ArrowUpRight size={26} />
                     </div>
                     <p>{project.description}</p>
-                    <span className="project-stack">{project.stack}</span>
+                    <span className="project-stack">{formatProjectStack(project.stack)}</span>
                   </a>
                 ))}
               </div>
