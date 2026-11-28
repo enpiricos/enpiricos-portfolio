@@ -84,7 +84,8 @@ async function inspectIcons(scope: Locator, expectedNames: string[], labelOverri
         const css = getComputedStyle(node);
         const rect = node.getBoundingClientRect();
         return { background: css.backgroundColor, image: css.backgroundImage,
-          shadow: css.boxShadow, width: rect.width, height: rect.height };
+          shadow: css.boxShadow, cssWidth: css.width, cssHeight: css.height,
+          width: rect.width, height: rect.height };
       }),
     };
   }));
@@ -96,9 +97,11 @@ async function inspectIcons(scope: Locator, expectedNames: string[], labelOverri
     for (const surface of icon.surfaces) {
       expect({ background: surface.background, image: surface.image, shadow: surface.shadow })
         .toEqual({ background: 'rgba(0, 0, 0, 0)', image: 'none', shadow: 'none' });
-      // The moving marquee's transform can introduce floating point fractions.
-      expect(surface.width).toBeCloseTo(32, 3);
-      expect(surface.height).toBeCloseTo(32, 3);
+      // Long, transformed marquee tracks introduce subpixel rounding (Linux CI
+      // observed 32.0009765625). Keep CSS dimensions exact; allow <0.05px here.
+      expect([surface.cssWidth, surface.cssHeight]).toEqual(['32px', '32px']);
+      expect(surface.width).toBeCloseTo(32, 1);
+      expect(surface.height).toBeCloseTo(32, 1);
     }
     const brand = newBrands[unordered ? icon.name ?? '' : expectedNames[index]];
     if (brand) {

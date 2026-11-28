@@ -1,5 +1,15 @@
 # Validação E2E — atualizada em 28/11/2026
 
+## Disposição de projetos e título da aba — 28/11/2026
+
+- **6/6** cenários de configurações em 75,6s, porta4197: [relatório](./.artifacts/site-presentation-verified-report.json). Salvar/reabrir/reload/público/login em375/1440px, título independente do H1, limpeza/default, conteúdo/visibilidade preservados, falha/repetição, texto HTML literal e compatibilidade com banco sem colunas novas. Capturas mobile/desktop revisadas. Rodada preparatória interrompida após nome acessível do select incorporar ajuda; corrigido com aria-label/aria-describedby.
+- **16/16** cenários de projetos na rodada final, porta4198: [relatório](./.artifacts/project-layout-4198/report.json). Lista/blocos em375/768/1440px, breakpoint999/1000px, todas as fileiras com mesma altura em grid, nomes/categorias/stacks longos, logos decodificadas, links únicos/foco, JSON/legado, ocultos/vazio/visibilidade global e defaults. Capturas revisadas; títulos usam largura disponível no celular.
+- **13/13** regressões, porta4199: [relatório](./.artifacts/presentation-regression-report.json). Controle global, estados de configuração pendente/ausente/erro/nulo, tecnologias múltiplas, falha/rascunho, upload/remoção de logo e campos com ícones.
+- **3/3** testes de banco/PGlite aprovados: versões únicas, inicialização vazia, defaults, checks do layout e tamanho do título, reexecução sem sobrescrever conteúdo ou configuração. Não equivalem à aplicação no Supabase real.
+- Build e TypeScript dos testes aprovados; aviso de chunk527,23kB não ocultado. Consulta pública real retornou42703 para as colunas novas: é necessário aplicar somente [a nova migração](../supabase/migrations/20261128000100_site_presentation.sql). Nenhuma gravação/migration remota executada nesta validação.
+
+CI anterior `21d99ed`: **125/126** E2E aprovados; única falha de precisão geométrica na faixa Linux (32.0009765625px). O teste do catálogo agora exige CSS32px exato e tolera menos de0,05px na bounding box transformada. Reteste focado **3/3 aprovado em1,9min**, porta4200 ([relatório](./.artifacts/catalog-subpixel-report.json)). Total atual38 E2E focados em quatro execuções e3 testes PGlite, não uma execução integral. Não declarar o CI anterior inteiramente aprovado.
+
 ## Conhecimentos: ordem aleatória e prevenção de duplicados — 28/11/2026
 
 - Deduplicação: **15/15 aprovados em 97,9s**, porta 4195, um worker; [relatório final](./.artifacts/knowledge-duplicates-4195/final-report.json). Inclui aliases, trim/caixa/acentos, ocultos, ícones sem nome, fallback legado, ID próprio, C++/C#, nomes distintos com símbolo compartilhado, duplicados antigos, consulta atualizada/erro/repetição, URL da imagem, propriedades herdadas e MIME inválido. Rodada anterior 14/14 aprovada antes de acrescentar o fallback legado.
@@ -9,6 +19,8 @@
 - Limites: bloqueio é preflight no painel, não transação/constraint contra escritas concorrentes ou API direta. Imagens identificadas pela URL, não por conteúdo binário. Sem migration nem exclusão de duplicados antigos. Push/publicação ainda por conferir.
 
 O CI do commit anterior `bd3ab0b` concluiu verify e Supabase Preview com sucesso; isso não comprova a alteração atual.
+
+Publicação posteriormente confirmada no commit `21d99ed`: Vercel sucesso e manifesto de domínio/alias no build `1795880280 · 21d99ed`, builtAt `2026-11-28T15:38:00.412Z`. Chromium real contou 73 itens e quatro cópias idênticas da sequência, observou outra ordem após reload com o mesmo conjunto e confirmou o bloqueio no JS servido. Sem login nem escrita remota. Verify e Supabase Preview ainda em andamento nesta consulta; não afirmar execução integral aprovada para esse commit.
 
 ## Integração e tecnologias múltiplas — 28/11/2026
 

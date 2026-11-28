@@ -10,7 +10,6 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   AtSign,
-  Code2,
   Menu,
   X,
 } from "lucide-react";
@@ -26,19 +25,12 @@ import { supabase } from "./lib/supabase";
 import { hasRecoveryCallback } from "./lib/authRecovery";
 import { TechnologyIcon } from "./components/TechnologyIcon";
 import { BuildVersion } from "./components/BuildVersion";
-import { formatProjectStack } from "./lib/projectTechnologies";
+import { ProjectCollection, type PublicProject } from "./components/ProjectCollection";
+import { SitePresentation } from "./components/SitePresentation";
+import type { ProjectLayout } from "./lib/sitePresentation";
 import { shuffleItems } from "./lib/shuffle";
 
-type Project = {
-  number: string;
-  title: string;
-  eyebrow: string;
-  description: string;
-  stack: string;
-  href: string;
-  logo_url?: string;
-  tone: "blue" | "black" | "white";
-};
+type Project = PublicProject;
 type Profile = {
   show_projects: boolean;
   full_name: string;
@@ -217,7 +209,7 @@ const fallbackProfile: Profile = {
     "Conte o que você está construindo e vamos pensar juntos nos próximos passos.",
 };
 
-function App() {
+function App({ projectLayout }: { projectLayout: ProjectLayout }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [profile, setProfile] = useState<Profile>(fallbackProfile);
   const [company, setCompany] = useState<PublicCompany>({
@@ -444,41 +436,7 @@ function App() {
                 </h2>
                 <p>Alguns projetos que mostram como penso, construo e entrego.</p>
               </div>
-              <div className="project-list">
-                {projects.map((project) => (
-                  <a
-                    className={`project-card ${project.tone}`}
-                    href={project.href}
-                    key={project.number}
-                    target={
-                      project.href.startsWith("http") ? "_blank" : undefined
-                    }
-                    rel="noreferrer"
-                  >
-                    <div className="project-top">
-                      <span>{project.number}</span>
-                      <span>{project.eyebrow}</span>
-                    </div>
-                    <div className="project-title">
-                      {project.logo_url ? (
-                        <img
-                          className="project-public-logo"
-                          src={project.logo_url}
-                          alt=""
-                        />
-                      ) : (
-                        <span className="project-public-mark">
-                          <Code2 size={22} />{" "}
-                        </span>
-                      )}
-                      <h3>{project.title}</h3>
-                      <ArrowUpRight size={26} />
-                    </div>
-                    <p>{project.description}</p>
-                    <span className="project-stack">{formatProjectStack(project.stack)}</span>
-                  </a>
-                ))}
-              </div>
+              <ProjectCollection projects={projects} layout={projectLayout} />
             </div>
           </section>
         )}
@@ -556,5 +514,5 @@ function App() {
 }
 
 const root = createRoot(document.getElementById("root")!);
-if (window.location.pathname.replace(/\/+$/, "") === "/admin" || hasRecoveryCallback()) root.render(<AdminApp />);
-else root.render(<App />);
+const isAdmin = window.location.pathname.replace(/\/+$/, "") === "/admin" || hasRecoveryCallback();
+root.render(<SitePresentation>{(settings) => isAdmin ? <AdminApp /> : <App projectLayout={settings.projects_layout} />}</SitePresentation>);

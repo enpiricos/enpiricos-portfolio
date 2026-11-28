@@ -43,7 +43,7 @@ function seed(): Record<Table, Row[]> {
     tools: [{ id: 'tool-1', name: 'React', category: 'Frontend', icon: '', icon_name: 'React', icon_url: '', sort_order: 1, is_published: true, created_at: '2026-01-01T00:00:00Z' }],
     company_profile: [{ id: 'main', legal_name: 'Empresa E2E', trade_name: 'Portfólio E2E', cnpj: '12345678000190', contact_email: 'empresa@example.test', phone: '62999998888', address: 'Rua de teste', city: 'Goiânia', state: 'GO', zip_code: '74000000', website: '', instagram_url: '', linkedin_url: '', youtube_url: '', whatsapp_url: '' }],
     developer_profile: [{ id: 'main', full_name: 'Pessoa E2E', role: 'Desenvolvedor', bio: 'Bio de teste', contact_email: MOCK_EMAIL, phone: '62988887777', avatar_url: '', github_url: '', linkedin_url: '', instagram_url: '' }],
-    site_content: [{ id: 'main', show_projects: true, hero_kicker: '', hero_title: 'Conteúdo carregado do mock E2E', hero_lede: 'Texto principal E2E.', about_title: 'Sobre a pessoa E2E', about_text_one: 'Primeiro texto E2E.', about_text_two: 'Segundo texto E2E.', process_title: 'Processo E2E', process_text: 'Como fazemos E2E.', contact_title: 'Contato E2E', contact_text: 'Converse pelo teste.' }],
+    site_content: [{ id: 'main', show_projects: true, page_title: 'Eliseu Guimarães — Engenheiro de Software', projects_layout: 'list', hero_kicker: '', hero_title: 'Conteúdo carregado do mock E2E', hero_lede: 'Texto principal E2E.', about_title: 'Sobre a pessoa E2E', about_text_one: 'Primeiro texto E2E.', about_text_two: 'Segundo texto E2E.', process_title: 'Processo E2E', process_text: 'Como fazemos E2E.', contact_title: 'Contato E2E', contact_text: 'Converse pelo teste.' }],
   };
 }
 

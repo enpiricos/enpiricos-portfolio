@@ -29,6 +29,8 @@ O usuário precisou repetir os mesmos pedidos sem ver o resultado: seletores e c
 | Logo de projeto | Campo perdido ao abrir editor e consulta pública incompleta | Upload/remoção, preservação no rascunho e renderização na lista e cartão público |
 | Ocultar todos os projetos | Resultado vazio mantinha exemplos | Coleção vazia permanece vazia |
 | Build real e compacto | Versão semântica/data ocupavam várias linhas | Somente número de build e SHA de sete caracteres no admin/login/site; detalhes completos restritos ao manifesto build-info.json |
+| Projetos em lista ou blocos | Apresentação fixa de uma coluna | Select em Textos do site; coleção responsiva com duas colunas a partir de1000px, mantendo visibilidade/logos/tecnologias/links; persistência depende da nova migração |
+| Título da página editável | Título da aba fixo no HTML | Campo separado do Título principal, compartilhado por site/login/admin; texto literal, limite160 e fallback; depende da nova migração |
 | Ícones sem fundos pretos | Fundo escuro calculado pela luminância da marca e fundo cinza das imagens | Invólucros transparentes no componente compartilhado; contraste na silhueta sem placas, preservando cores, paths e contain |
 | Categoria por select | Campos livres nos dois modais | Selects de Conhecimentos e Projetos com opções sugeridas e cadastradas; preservação de valores legados personalizados/vazios |
 | Integração e várias tecnologias por projeto | Categoria ausente e stack em campo livre | Integração no select; seleção múltipla com busca entre Conhecimentos cadastrados, incluindo ocultos/sem nome e preservando stacks legadas; sem migration |

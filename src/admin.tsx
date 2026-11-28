@@ -52,6 +52,7 @@ import { TechnologyIcon, technologyIcons, technologyMatchesQuery } from "./compo
 import { BuildVersion } from "./components/BuildVersion";
 import { ProjectTechnologyPicker } from "./components/ProjectTechnologyPicker";
 import { findKnowledgeDuplicate } from "./lib/knowledgeDuplicates";
+import { defaultPresentation, publishPresentation, resolvePresentation, type ProjectLayout } from "./lib/sitePresentation";
 import { supabase, supabaseConfigured, updateRecoveryPassword } from "./lib/supabase";
 import { formatCnpj, formatPhone, formatCep, states } from "./lib/formats";
 import { clearRecoveryUrl, hasRecoveryCallback, hasRecoveryError, hasRecoveryMethod, recoveryPending, setRecoveryPending } from "./lib/authRecovery";
@@ -112,6 +113,8 @@ type Developer = {
 type Content = {
   id: string;
   show_projects: boolean;
+  page_title: string;
+  projects_layout: ProjectLayout;
   hero_kicker: string;
   hero_title: string;
   hero_lede: string;
@@ -189,6 +192,7 @@ const emptyDeveloper: Developer = {
 const emptyContent: Content = {
   id: "main",
   show_projects: true,
+  ...defaultPresentation,
   hero_kicker: "",
   hero_title: "",
   hero_lede: "",
@@ -232,7 +236,8 @@ const developerFields: [keyof Developer, string][] = [
   ["linkedin_url", "LinkedIn"],
   ["instagram_url", "Instagram"],
 ];
-const contentFields: [Exclude<keyof Content, "show_projects">, string][] = [
+const contentFields: [Exclude<keyof Content, "show_projects" | "projects_layout">, string][] = [
+  ["page_title", "Título da página (aba do navegador)"],
   ["hero_title", "Título principal"],
   ["hero_lede", "Texto principal"],
   ["about_title", "Título — Sobre"],
@@ -635,6 +640,7 @@ export default function AdminApp() {
   const [companyForm, setCompanyForm] = useState(emptyCompany);
   const [developerForm, setDeveloperForm] = useState(emptyDeveloper);
   const [contentForm, setContentForm] = useState(emptyContent);
+  const [presentationAvailable, setPresentationAvailable] = useState(false);
   const notify = (text: string, error = false) =>
     setNotice({ id: ++noticeId.current, text, error });
   const run = async (action: () => Promise<void>) => {
@@ -801,7 +807,10 @@ export default function AdminApp() {
         normaliseCompany(recordDraft(c.data as Company, emptyCompany)),
       );
     if (d.data) setDeveloper(recordDraft(d.data as Developer, emptyDeveloper));
-    if (s.data) setContent(recordDraft(s.data as Content, emptyContent));
+    if (s.data) {
+      setContent({ ...recordDraft(s.data as Content, emptyContent), ...resolvePresentation(s.data) });
+      setPresentationAvailable(Object.hasOwn(s.data, "page_title") && Object.hasOwn(s.data, "projects_layout"));
+    }
     const errors = [p, t, c, d, s].flatMap((r, i) =>
       r.error
         ? [
@@ -984,7 +993,17 @@ export default function AdminApp() {
             ? companyForm
             : modal === "developer"
               ? developerForm
-              : contentForm;
+              : { ...contentForm };
+        if (modal === "content") {
+          if (!presentationAvailable) {
+            const next = resolvePresentation(contentForm);
+            if (next.page_title !== content.page_title || next.projects_layout !== content.projects_layout) {
+              throw new Error("O banco precisa da atualização de título e disposição dos projetos. Aplique a migração 20261128000100_site_presentation.sql e recarregue o painel. Seu rascunho foi preservado.");
+            }
+            delete value.page_title;
+            delete value.projects_layout;
+          } else Object.assign(value, resolvePresentation(contentForm));
+        }
         const result = await supabase
           .from(table)
           .upsert(value)
@@ -997,7 +1016,11 @@ export default function AdminApp() {
           );
         else if (modal === "developer")
           setDeveloper(recordDraft(result.data as Developer, emptyDeveloper));
-        else setContent(recordDraft(result.data as Content, emptyContent));
+        else {
+          const savedContent = { ...recordDraft(result.data as Content, emptyContent), ...resolvePresentation(result.data) };
+          setContent(savedContent);
+          publishPresentation(savedContent);
+        }
       }
       setModal(null);
       notify("Alterações salvas.");
@@ -1478,6 +1501,7 @@ export default function AdminApp() {
                 title="Textos do site"
                 edit={() => openProfile("content")}
               >
+                <Info name="projects_layout" label="Disposição dos projetos" value={content.projects_layout === "grid" ? "Blocos" : "Lista"} />
                 {contentFields.map(([key, label]) => (
                   <Info
                     key={key}
@@ -1820,12 +1844,22 @@ export default function AdminApp() {
                   </div>
                 </>
               )}
-              {modal === "content" &&
-                contentFields.map(([key, label]) => (
+              {modal === "content" && <>
+                {!presentationAvailable && <p role="note">Título da aba e disposição dos projetos precisam de uma atualização do banco. Os demais textos continuam editáveis.</p>}
+                <Field name="projects_layout" label="Disposição dos projetos">
+                  <select aria-label="Disposição dos projetos" aria-describedby="project-layout-help" value={contentForm.projects_layout} onChange={(event) => setContentForm({ ...contentForm, projects_layout: event.target.value as ProjectLayout })}>
+                    <option value="list">Lista</option>
+                    <option value="grid">Blocos</option>
+                  </select>
+                  <small id="project-layout-help">Define a apresentação no site. Em telas pequenas, os blocos se ajustam a uma coluna.</small>
+                </Field>
+                {contentFields.map(([key, label]) => (
                   <Field key={key} name={key} label={label}>
                     {key.includes("title") ? (
                       <input
                         value={contentForm[key]}
+                        maxLength={key === "page_title" ? 160 : undefined}
+                        placeholder={key === "page_title" ? defaultPresentation.page_title : undefined}
                         onChange={(e) =>
                           setContentForm({
                             ...contentForm,
@@ -1847,6 +1881,7 @@ export default function AdminApp() {
                     )}
                   </Field>
                 ))}
+              </>}
               <button className="admin-primary" type="submit">
                 {busy ? <LoaderCircle className="spin" /> : <Save />}
                 {busy ? "Aguarde…" : "Salvar alterações"}

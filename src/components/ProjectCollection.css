@@ -1,0 +1,120 @@
+.project-list[data-layout] {
+  grid-template-columns: minmax(0, 1fr);
+  list-style: none;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.project-list .project-collection-item {
+  min-width: 0;
+}
+
+.project-list .project-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  width: 100%;
+}
+
+.project-list .project-top {
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.project-list .project-top > span:last-child {
+  min-width: 0;
+  text-align: right;
+}
+
+.project-list .project-top > span:first-child {
+  flex: none;
+}
+
+.project-list .project-public-logo,
+.project-list .project-public-mark {
+  background: transparent;
+}
+
+.project-list .project-stack {
+  display: block;
+  line-height: 1.65;
+}
+
+.project-layout-grid .project-card {
+  height: 100%;
+}
+
+.project-layout-grid .project-title {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: 32px;
+}
+
+.project-layout-grid .project-title h3 {
+  font-size: clamp(28px, 3vw, 38px);
+  grid-column: 1 / -1;
+  grid-row: 2;
+  line-height: 1.1;
+}
+
+.project-layout-grid .project-title > svg {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.project-layout-grid .project-card p {
+  line-height: 1.6;
+  max-width: none;
+}
+
+.project-layout-grid .project-stack {
+  margin-top: auto;
+}
+
+.project-layout-grid .project-card:hover {
+  transform: translateY(-2px);
+}
+
+.project-list .project-card:focus-visible {
+  outline: 3px solid #0055f0;
+  outline-offset: 4px;
+}
+
+@media (min-width: 1000px) {
+  .project-list.project-layout-grid {
+    grid-auto-rows: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 999px) {
+  .project-list .project-card:hover {
+    transform: translateY(-2px);
+  }
+}
+
+@media (max-width: 600px) {
+  .project-list .project-title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .project-list .project-title h3 {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .project-list .project-title > svg {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-list .project-card,
+  .project-list .project-title svg {
+    transition: none;
+  }
+}
