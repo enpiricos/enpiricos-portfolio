@@ -96,6 +96,6 @@ for (const width of [375, 768, 1280, 1440, 1920]) {
     expect(measurements).toEqual({ columns: width >= 1440 ? 4 : width >= 1100 ? 3 : width >= 640 ? 2 : 1, fits: true, logosFit: true });
     await section.screenshot({ path: testInfo.outputPath(`knowledge-logos-${width}.png`) });
     expect(mock.calls.filter(call => ['POST', 'PATCH', 'DELETE'].includes(call.method)
-      && call.path !== '/rest/v1/rpc/get_experience_total_days')).toEqual([]);
+      && !(call.method === 'POST' && ['/rest/v1/rpc/get_experience_total_days', '/rest/v1/rpc/get_experience_milestones'].includes(call.path)))).toEqual([]);
   });
 }

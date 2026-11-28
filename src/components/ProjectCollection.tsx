@@ -1,6 +1,7 @@
 import { ArrowUpRight, Code2 } from "lucide-react";
 import { parseProjectStack, technologyKey } from "../lib/projectTechnologies";
 import { TechnologyIcon } from "./TechnologyIcon";
+import { SortableList } from "./SortableList";
 import "./ProjectCollection.css";
 
 export type PublicProject = {
@@ -28,9 +29,11 @@ export type ProjectCollectionProps = {
   projects: PublicProject[];
   layout: "list" | "grid";
   knowledge?: readonly ProjectKnowledge[];
+  onReorder?: (next: PublicProject[]) => void;
+  sortingDisabled?: boolean;
 };
 
-export function ProjectCollection({ projects, layout, knowledge = [] }: ProjectCollectionProps) {
+export function ProjectCollection({ projects, layout, knowledge = [], onReorder, sortingDisabled = false }: ProjectCollectionProps) {
   const knowledgeByName = new Map<string, ProjectKnowledge>();
   for (const item of knowledge) {
     // Match the persisted label produced by ProjectTechnologyPicker, including
@@ -41,6 +44,61 @@ export function ProjectCollection({ projects, layout, knowledge = [] }: ProjectC
     if (!knowledgeByName.has(key)) knowledgeByName.set(key, item);
   }
 
+  const renderCard = (project: PublicProject) => (
+    <a
+      className={`project-card ${project.tone}`}
+      href={project.href}
+      target={project.href.startsWith("http") ? "_blank" : undefined}
+      rel="noreferrer"
+    >
+      <div className="project-top">
+        <span>{project.number}</span>
+        <span>{project.eyebrow}</span>
+      </div>
+      <div className="project-title">
+        {project.logo_url ? (
+          <img
+            className="project-public-logo"
+            src={project.logo_url}
+            alt=""
+          />
+        ) : (
+          <span className="project-public-mark" aria-hidden="true">
+            <Code2 size={22} />
+          </span>
+        )}
+        <h3>{project.title}</h3>
+        <ArrowUpRight size={26} aria-hidden="true" />
+      </div>
+      <p>{project.description}</p>
+      <span className="project-stack" role="group" aria-label="Tecnologias do projeto">
+        {parseProjectStack(project.stack).map((label) => {
+          const item = knowledgeByName.get(technologyKey(label));
+          return <TechnologyIcon key={technologyKey(label)}
+            name={item?.icon_name?.trim() || item?.icon?.trim() || label}
+            url={item?.icon_url || undefined} label={label} />;
+        })}
+      </span>
+    </a>
+  );
+
+  if (onReorder && projects.every((project): project is PublicProject & { id: string } => Boolean(project.id))) {
+    return <SortableList
+      items={projects}
+      onReorder={onReorder}
+      renderItem={(project, handle) => <>
+        <div className="project-sort-handle">{handle}</div>
+        {renderCard(project)}
+      </>}
+      getLabel={project => project.title}
+      label="Projetos"
+      disabled={sortingDisabled}
+      className={`project-list project-layout-${layout}`}
+      as="ul"
+      itemClassName="project-collection-item"
+    />;
+  }
+
   return (
     <ul
       className={`project-list project-layout-${layout}`}
@@ -49,42 +107,8 @@ export function ProjectCollection({ projects, layout, knowledge = [] }: ProjectC
       role="list"
     >
       {projects.map((project) => (
-        <li className="project-collection-item" key={project.number}>
-          <a
-            className={`project-card ${project.tone}`}
-            href={project.href}
-            target={project.href.startsWith("http") ? "_blank" : undefined}
-            rel="noreferrer"
-          >
-            <div className="project-top">
-              <span>{project.number}</span>
-              <span>{project.eyebrow}</span>
-            </div>
-            <div className="project-title">
-              {project.logo_url ? (
-                <img
-                  className="project-public-logo"
-                  src={project.logo_url}
-                  alt=""
-                />
-              ) : (
-                <span className="project-public-mark" aria-hidden="true">
-                  <Code2 size={22} />
-                </span>
-              )}
-              <h3>{project.title}</h3>
-              <ArrowUpRight size={26} aria-hidden="true" />
-            </div>
-            <p>{project.description}</p>
-            <span className="project-stack" role="group" aria-label="Tecnologias do projeto">
-              {parseProjectStack(project.stack).map((label) => {
-                const item = knowledgeByName.get(technologyKey(label));
-                return <TechnologyIcon key={technologyKey(label)}
-                  name={item?.icon_name?.trim() || item?.icon?.trim() || label}
-                  url={item?.icon_url || undefined} label={label} />;
-              })}
-            </span>
-          </a>
+        <li className="project-collection-item" key={project.id || project.number}>
+          {renderCard(project)}
         </li>
       ))}
     </ul>

@@ -1,5 +1,6 @@
 import { test, expect, login, publicReady } from './fixtures/supabase';
 import { defaultSectionOrder } from '../src/lib/siteOrder';
+import { defaultProcessSteps, processStepLimits, resolveProcessSteps } from '../src/lib/processSteps';
 
 test.use({ trace: 'off' });
 test.setTimeout(90_000);
@@ -69,19 +70,17 @@ test('processo preserva título/texto literais do admin após salvar e recarrega
   const text = 'Dados, regras e integrações.\n\n<script>window.processInjected = true</script>\nTexto salvo & preservado.';
   const before = structuredClone(mock.tables.site_content[0]);
   await login(page);
-  await page.getByRole('button', { name: 'Textos do site', exact: true }).click();
-  await page.getByRole('button', { name: 'Editar', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('textbox', { name: 'Título — Processo', exact: true }).fill(title);
-  await dialog.getByRole('textbox', { name: 'Texto — Processo', exact: true }).fill(text);
-  await dialog.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
-  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'Processos', exact: true }).click();
+  const manager = page.getByRole('region', { name: 'Gerenciar processos' });
+  await manager.getByRole('textbox', { name: 'Título dos processos', exact: true }).fill(title);
+  await manager.getByRole('textbox', { name: 'Introdução dos processos', exact: true }).fill(text);
+  await manager.getByRole('button', { name: 'Salvar processos', exact: true }).click();
+  await expect(page.getByText('Processos salvos.', { exact: true })).toBeVisible();
   expect(mock.tables.site_content[0]).toEqual({ ...before, process_title: title, process_text: text });
   await page.reload();
-  await page.getByRole('button', { name: 'Textos do site', exact: true }).click();
-  await page.getByRole('button', { name: 'Editar', exact: true }).click();
-  await expect(dialog.getByRole('textbox', { name: 'Título — Processo', exact: true })).toHaveValue(title);
-  await expect(dialog.getByRole('textbox', { name: 'Texto — Processo', exact: true })).toHaveValue(text);
+  await page.getByRole('button', { name: 'Processos', exact: true }).click();
+  await expect(manager.getByRole('textbox', { name: 'Título dos processos', exact: true })).toHaveValue(title);
+  await expect(manager.getByRole('textbox', { name: 'Introdução dos processos', exact: true })).toHaveValue(text);
   await publicReady(page);
   await page.reload();
   const section = page.locator('#processo');
@@ -91,6 +90,58 @@ test('processo preserva título/texto literais do admin após salvar e recarrega
   await expect(section.locator('h2 b, script')).toHaveCount(0);
   expect(await page.evaluate(() => Reflect.get(window, 'processInjected'))).toBeUndefined();
 });
+
+test('normalização aceita somente dados próprios válidos, limita etapas e preserva vazio', () => {
+  expect(resolveProcessSteps(null)).toEqual(defaultProcessSteps);
+  expect(resolveProcessSteps(undefined)).toEqual(defaultProcessSteps);
+  expect(resolveProcessSteps([])).toEqual([]);
+  expect(resolveProcessSteps({ steps: defaultProcessSteps })).toEqual([]);
+  const copy = resolveProcessSteps(null);
+  copy[0].title = 'Alterado somente na cópia';
+  expect(defaultProcessSteps[0].title).toBe('Diagnóstico');
+  const valid = { ...defaultProcessSteps[0], title: '<img src=x onerror=alert(1)>', text: 'Texto\ncom quebras', extra: '<script>não copiar</script>' };
+  const inherited = Object.create(defaultProcessSteps[0]);
+  const accessor = { ...defaultProcessSteps[0], id: 'accessor' };
+  Object.defineProperty(accessor, 'title', { get() { throw new Error('Não deve avaliar getters'); } });
+  const invalid = [inherited, accessor, null, [], { ...valid, id: 'bad icon', icon: 'search' },
+    { ...valid, id: 'proto', icon: '__proto__' }, { ...valid, id: 'constructor', icon: 'constructor' },
+    { ...valid, id: 'html', icon: '<svg onload=alert(1)>' }, { ...valid, id: 'blank', title: '  ' },
+    { ...valid, id: 'too-long', text: 'x'.repeat(processStepLimits.text + 1) },
+    { ...valid, id: 'wrong-flag', is_published: 'true' }];
+  expect(resolveProcessSteps([...invalid, valid, valid])).toEqual([{ ...defaultProcessSteps[0], title: valid.title, text: valid.text }]);
+  const inheritedArray = Array(1);
+  Object.setPrototypeOf(inheritedArray, { 0: valid });
+  expect(resolveProcessSteps(inheritedArray)).toEqual([]);
+  expect(resolveProcessSteps(Array.from({ length: 20 }, (_, index) => ({ ...valid, id: `phase-${index}` })))).toHaveLength(12);
+});
+
+for (const count of [1, 2]) {
+  test(`processo com ${count} etapa(s) ocupa o grid disponível e respeita ícones/texto`, async ({ page, mock }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const steps = defaultProcessSteps.slice(0, count).map((step, index) => ({ ...step, title: `Fase ${index} <b>literal</b>`, text: 'Linha um\nLinha dois' })).reverse();
+    mock.tables.site_content[0].process_steps = [...steps, { ...defaultProcessSteps[3], is_published: false }];
+    await publicReady(page);
+    const list = page.locator('#processo .process-stages');
+    await expect(list.locator('li h3')).toHaveText(steps.map(step => step.title));
+    await expect(list.locator('li')).toHaveCount(count);
+    await expect(list.locator('h3 b, script')).toHaveCount(0);
+    // auto-fit retains collapsed 0px tracks in the computed CSS serialization.
+    const layout = await list.evaluate(element => ({ columns: getComputedStyle(element).gridTemplateColumns.split(' ').filter(track => parseFloat(track) > 1).length, width: element.clientWidth, cards: Array.from(element.children, child => child.getBoundingClientRect().width) }));
+    expect(layout.columns).toBe(count);
+    expect(layout.cards[0]).toBeGreaterThan(layout.width / count - 20);
+    await page.locator('#processo').screenshot({ path: testInfo.outputPath(`process-${count}-cards.png`), animations: 'disabled' });
+  });
+}
+
+for (const mode of ['empty', 'hidden', 'null', 'invalid'] as const) {
+  test(`processo normaliza etapas ${mode} sem ressuscitar defaults indevidos`, async ({ page, mock }) => {
+    mock.tables.site_content[0].process_steps = mode === 'empty' ? [] : mode === 'hidden' ? defaultProcessSteps.map(step => ({ ...step, is_published: false })) : mode === 'null' ? null : [{ ...defaultProcessSteps[0], icon: 'constructor' }];
+    await publicReady(page);
+    await expect(page.locator('#processo h2')).toHaveText('Processo E2E');
+    await expect(page.locator('#processo .process-stage')).toHaveCount(mode === 'null' ? 4 : 0);
+    if (mode !== 'null') await expect(page.locator('#processo ol')).toHaveCount(0);
+  });
+}
 
 test('ProcessSection recebe id no main e respeita ordem salva no DOM, menu e kicker', async ({ page, mock }) => {
   mock.tables.site_content[0].sections_order = ['processo', ...defaultSectionOrder.filter(id => id !== 'processo')];

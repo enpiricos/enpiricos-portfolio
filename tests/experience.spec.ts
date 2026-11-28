@@ -174,14 +174,19 @@ test("vazio e só datas inválidas não inventam destaque", async ({ page, mock 
   }
 });
 
-test("todas ocultas mantêm total e navegação sem revelar cargos, empresas ou datas", async ({ page, mock }) => {
+test("todas ocultas mantêm total e navegação revelando apenas anos dos períodos", async ({ page, mock }) => {
   mock.tables.experiences = [sample({ is_published: false, company: 'Empresa confidencial', role: 'Cargo confidencial', description: 'Descrição confidencial' })];
   await publicReady(page);
   const section = page.locator('#experiencias');
   await expect(section.locator('.experience-highlight strong')).toHaveText('29 dias de experiência');
   await expect(page.locator('nav a[href="#experiencias"]')).toHaveCount(1);
-  await expect(section.locator('ol, .experience-entry, time')).toHaveCount(0);
-  await expect(page.locator('body')).not.toContainText('confidencial');
+  await expect(section.locator('.experience-timeline, .experience-entry')).toHaveCount(0);
+  await expect(section.locator('.experience-milestone')).toHaveCount(1);
+  await expect(section.locator('time')).toHaveText('2024');
+  await expect(section).not.toContainText('2024-02-01');
+  await expect(page.locator('body')).not.toContainText('Empresa confidencial');
+  await expect(page.locator('body')).not.toContainText('Cargo confidencial');
+  await expect(section.locator('.experience-milestone-summary')).toHaveText('Descrição confidencial');
   await page.reload();
   await expect(section.locator('.experience-highlight strong')).toHaveText('29 dias de experiência');
 });

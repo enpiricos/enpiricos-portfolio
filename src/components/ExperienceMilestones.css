@@ -1,0 +1,74 @@
+.experience-milestones-scroll {
+  box-sizing: border-box;
+  margin-top: 32px;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 8px 4px 18px;
+  scroll-padding-inline: 4px;
+  scroll-snap-type: x proximity;
+  scrollbar-color: #7799d5 #edf3ff;
+}
+.experience-milestones-scroll:focus-visible {
+  border-radius: 8px;
+  outline: 3px solid #0055f0;
+  outline-offset: 2px;
+}
+.experience-milestones {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  min-width: 100%;
+  padding: 0;
+  width: max-content;
+}
+.experience-milestone {
+  box-sizing: border-box;
+  flex: 1 0 240px;
+  min-width: 0;
+  padding: 34px 24px 20px;
+  position: relative;
+  scroll-snap-align: start;
+  width: 240px;
+}
+.experience-milestone::before {
+  background: #cbdaf5;
+  content: "";
+  height: 2px;
+  left: 0;
+  position: absolute;
+  right: 0;
+  top: 11px;
+}
+.experience-milestone::after {
+  background: #0055f0;
+  border: 4px solid #edf3ff;
+  border-radius: 50%;
+  box-sizing: border-box;
+  content: "";
+  height: 20px;
+  left: 24px;
+  position: absolute;
+  top: 2px;
+  width: 20px;
+}
+.experience-milestone-period {
+  color: #344258;
+  font: 500 17px/1.7 "DM Mono", monospace;
+  margin: 0;
+  white-space: nowrap;
+}
+.experience-milestone-summary {
+  color: #526075;
+  font-size: 14px;
+  line-height: 1.7;
+  margin: 12px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+@media (max-width: 600px) {
+  .experience-milestones-scroll { scroll-snap-type: x mandatory; }
+  .experience-milestone { flex-basis: 240px; padding-inline: 18px; }
+  .experience-milestone::after { left: 18px; }
+}

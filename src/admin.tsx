@@ -9,8 +9,6 @@ import {
 import type { Session } from "@supabase/supabase-js";
 import {
   ArrowLeft,
-  ArrowUp,
-  ArrowDown,
   Users,
   BriefcaseBusiness,
   ListOrdered,
@@ -58,9 +56,11 @@ import { BuildVersion } from "./components/BuildVersion";
 import { ProjectTechnologyPicker } from "./components/ProjectTechnologyPicker";
 import { findKnowledgeDuplicate } from "./lib/knowledgeDuplicates";
 import { defaultPresentation, publishPresentation, resolvePresentation, type ProjectLayout } from "./lib/sitePresentation";
-import { defaultSectionOrder, moveItem, orderProjects, resolveSiteOrder, sectionLabels, type SiteOrder, type SectionId } from "./lib/siteOrder";
+import { defaultSectionOrder, orderProjects, resolveSiteOrder, sectionLabels, type SiteOrder, type SectionId } from "./lib/siteOrder";
 import { ClientManager } from "./components/ClientManager";
 import { ExperienceManager } from "./components/ExperienceManager";
+import { ProcessManager } from "./components/ProcessManager";
+import { SortableList } from "./components/SortableList";
 import type { AdminUi } from "./components/AdminUi";
 import "./components/OrderControls.css";
 import { supabase, supabaseConfigured, updateRecoveryPassword } from "./lib/supabase";
@@ -137,7 +137,19 @@ type Content = {
   contact_text: string;
 };
 type EditorTab = "projects" | "company" | "developer" | "content" | "tools";
-type Tab = EditorTab | "clients" | "experiences" | "sections";
+type Tab = EditorTab | "clients" | "experiences" | "sections" | "processes";
+
+function AdminItemCollection({ items, sortable, disabled, onReorder, children }: {
+  items: (Project | Tool)[]; sortable: boolean; disabled: boolean;
+  onReorder: (items: (Project | Tool)[]) => void;
+  children: (item: Project | Tool, handle: ReactNode) => ReactNode;
+}) {
+  if (sortable) return <SortableList items={items} onReorder={onReorder} disabled={disabled}
+    label="Ordem dos projetos" className="project-admin-list admin-sortable-projects"
+    getLabel={item => "title" in item ? item.title : item.name || "Conhecimento"}
+    renderItem={children} />;
+  return <div className="project-admin-list">{items.map(item => <div key={item.id}>{children(item, null)}</div>)}</div>;
+}
 type Notice = { id: number; text: string; error: boolean };
 const projectCategories = [
   "Aplicação", "Web", "Mobile", "API", "Integração", "Automação", "Dados e IA", "Outros",
@@ -219,6 +231,7 @@ const tabs = [
   { id: "projects", label: "Projetos", Icon: FolderKanban },
   { id: "clients", label: "Clientes", Icon: Users },
   { id: "experiences", label: "Experiências", Icon: BriefcaseBusiness },
+  { id: "processes", label: "Processos", Icon: Layers },
   { id: "sections", label: "Seções do site", Icon: ListOrdered },
   { id: "company", label: "Empresa", Icon: Building2 },
   { id: "developer", label: "Desenvolvedor", Icon: UserRound },
@@ -257,8 +270,6 @@ const contentFields: [Exclude<keyof Content, "show_projects" | "projects_layout"
   ["about_title", "Título — Sobre"],
   ["about_text_one", "Sobre — primeiro texto"],
   ["about_text_two", "Sobre — segundo texto"],
-  ["process_title", "Título — Processo"],
-  ["process_text", "Texto — Processo"],
   ["contact_title", "Título — Contato"],
   ["contact_text", "Texto — Contato"],
 ];
@@ -638,6 +649,7 @@ export default function AdminApp() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [tab, setTab] = useState<Tab>("projects");
+  const [processVisited, setProcessVisited] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const noticeId = useRef(0);
   const [busy, setBusy] = useState(false);
@@ -934,11 +946,6 @@ export default function AdminApp() {
       notify("Ordem salva. Recarregue o site para conferir.");
     });
   }
-  function moveProject(id: string, direction: -1 | 1) {
-    const index = displayedProjects.findIndex(project => project.id === id);
-    if (index < 0 || index + direction < 0 || index + direction >= displayedProjects.length) return;
-    saveSiteOrder({ projects_order: moveItem(displayedProjects, index, direction).map(project => project.id) });
-  }
   function openProject(project?: Project) {
     if (busy || loadError) return;
     setEditing(project?.id ?? null);
@@ -1035,6 +1042,9 @@ export default function AdminApp() {
               ? developerForm
               : { ...contentForm };
         if (modal === "content") {
+          // Managed independently by ProcessManager; never overwrite its newer draft.
+          delete value.process_title;
+          delete value.process_text;
           if (!presentationAvailable) {
             const next = resolvePresentation(contentForm);
             if (next.page_title !== content.page_title || next.projects_layout !== content.projects_layout) {
@@ -1284,7 +1294,7 @@ export default function AdminApp() {
               key={id}
               className={tab === id ? "active" : ""}
               title={label}
-              onClick={() => setTab(id)}
+              onClick={() => { if (id === "processes") setProcessVisited(true); setTab(id); }}
             >
               <Icon />
               <span>{label}</span>
@@ -1299,6 +1309,7 @@ export default function AdminApp() {
             <ArrowLeft />
             Ver site
           </a>
+          <a href="/?edit=layout"><ListOrdered />Organizar site</a>
           <div className="logout-row">
             <button
               onClick={() =>
@@ -1348,19 +1359,16 @@ export default function AdminApp() {
           <>
             {tab === "clients" && <ClientManager ui={ui} notify={notify} />}
             {tab === "experiences" && <ExperienceManager ui={ui} notify={notify} />}
+            {processVisited && <div hidden={tab !== "processes"}><ProcessManager ui={ui} notify={notify} /></div>}
             {tab === "sections" && <section className="admin-panel">
               <h2>Ordem das seções do site</h2>
-              <p className="panel-description">Use subir e descer e depois salve. A ordem visual, de leitura e de navegação acompanha esta lista. Seções sem conteúdo continuam ocultas.</p>
+              <p className="panel-description">Arraste as alças e depois salve. Pelo teclado, use Espaço para segurar, setas para mover e Espaço para soltar. A ordem de leitura e navegação acompanha esta lista. Seções sem conteúdo continuam ocultas.</p>
+              <p><a href="/?edit=layout">Organizar arrastando diretamente no site</a></p>
               {!orderAvailable && <p role="note">A ordenação precisa da atualização do banco de clientes, experiências e seções.</p>}
-              <ol className="order-list" aria-label="Ordem das seções">
-                {sectionDraft.map((id, index) => <li key={id}>
-                  <span>{index + 1}. {sectionLabels[id]}</span>
-                  <div className="order-buttons">
-                    <button type="button" aria-label={`Subir seção ${sectionLabels[id]}`} disabled={busy || !orderAvailable || index === 0} onClick={() => setSectionDraft(current => moveItem(current, index, -1))}><ArrowUp /></button>
-                    <button type="button" aria-label={`Descer seção ${sectionLabels[id]}`} disabled={busy || !orderAvailable || index === sectionDraft.length - 1} onClick={() => setSectionDraft(current => moveItem(current, index, 1))}><ArrowDown /></button>
-                  </div>
-                </li>)}
-              </ol>
+              <SortableList items={sectionDraft.map(id => ({ id }))} as="ol" className="order-list"
+                label="Ordem das seções" getLabel={item => sectionLabels[item.id]} disabled={busy || !orderAvailable}
+                onReorder={next => setSectionDraft(next.map(item => item.id))}
+                renderItem={(item, handle) => <>{handle}<span>{sectionDraft.indexOf(item.id) + 1}. {sectionLabels[item.id]}</span></>} />
               <button type="button" className="admin-primary" disabled={busy || !orderAvailable} onClick={() => saveSiteOrder({ sections_order: sectionDraft })}><Save />Salvar ordem das seções</button>
             </section>}
             {tab === "projects" && (
@@ -1411,8 +1419,10 @@ export default function AdminApp() {
                   Use Exibir ou Ocultar para alterar a presença no site. Na
                   listagem, a alteração é salva imediatamente.
                 </p>
-                <div className="project-admin-list">
-                  {(tab === "projects" ? displayedProjects : tools).map((item, itemIndex) => (
+                {tab === "projects" && <p className="panel-description">Arraste pela alça para ordenar. A nova ordem é salva ao soltar; também funciona pelo teclado.</p>}
+                <AdminItemCollection items={tab === "projects" ? displayedProjects : tools} sortable={tab === "projects"}
+                  disabled={busy || !orderAvailable} onReorder={items => saveSiteOrder({ projects_order: items.map(item => item.id) })}>
+                  {(item, handle) => (
                     <div className="project-admin-item" key={item.id}>
                       <div className="admin-item-leading">
                         <div className="admin-item-visual">
@@ -1450,10 +1460,7 @@ export default function AdminApp() {
                         </div>
                       </div>
                       <div className="item-actions">
-                        {tab === "projects" && "title" in item && <div className="order-buttons">
-                          <button type="button" aria-label={`Subir projeto ${item.title}`} disabled={busy || !orderAvailable || itemIndex === 0} onClick={() => moveProject(item.id, -1)}><ArrowUp /></button>
-                          <button type="button" aria-label={`Descer projeto ${item.title}`} disabled={busy || !orderAvailable || itemIndex === displayedProjects.length - 1} onClick={() => moveProject(item.id, 1)}><ArrowDown /></button>
-                        </div>}
+                        {handle}
                         <button
                           className="visibility-toggle"
                           disabled={busy}
@@ -1512,13 +1519,13 @@ export default function AdminApp() {
                         </button>
                       </div>
                     </div>
-                  ))}
+                  )}
+                </AdminItemCollection>
                   {!(tab === "projects" ? projects : tools).length && (
                     <p className="empty-state">
                       Nenhum item cadastrado. Use o botão + para adicionar.
                     </p>
                   )}
-                </div>
               </section>
             )}
             {tab === "company" && (

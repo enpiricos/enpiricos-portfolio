@@ -1,0 +1,63 @@
+.visual-layout-editor--editing { padding-bottom: 190px; }
+.visual-layout-toolbar {
+  position: fixed;
+  z-index: 1000;
+  inset: auto 16px max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px 20px;
+  color: #17243a;
+  background: #fff;
+  border: 2px solid #2459b8;
+  border-radius: 14px;
+  box-shadow: 0 6px 36px #13294b38;
+  font: 400 14px/1.45 system-ui, sans-serif;
+}
+.visual-layout-toolbar__help { display: grid; gap: 4px; max-width: 670px; min-width: 0; }
+.visual-layout-toolbar__help strong { font-size: 17px; }
+.visual-layout-toolbar__help small { font-size: 13px; font-weight: 600; color: #334a6c; }
+.visual-layout-toolbar__actions { display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+.visual-layout-toolbar button, .visual-layout-toast button {
+  min-height: 44px;
+  border: 1px solid #8292aa;
+  border-radius: 8px;
+  padding: 9px 14px;
+  color: #17243a;
+  background: #f5f7fb;
+  font: 600 14px/1.3 system-ui, sans-serif;
+  cursor: pointer;
+}
+.visual-layout-toolbar .visual-layout-toolbar__save { color: #fff; background: #174da9; border-color: #174da9; }
+.visual-layout-toolbar button:disabled { opacity: .55; cursor: default; }
+.visual-layout-toolbar button:focus-visible, .visual-layout-toast button:focus-visible { outline: 3px solid #387cea; outline-offset: 3px; }
+.visual-layout-toast {
+  position: fixed;
+  z-index: 1100;
+  inset: 16px 16px auto auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: min(480px, calc(100vw - 32px));
+  padding: 12px 16px;
+  border: 1px solid #609778;
+  border-radius: 10px;
+  color: #154b2b;
+  background: #f0fff5;
+  box-shadow: 0 4px 24px #13294b26;
+  font: 500 14px/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.visual-layout-toast--error { color: #7c1f24; background: #fff4f4; border-color: #c4777b; }
+.visual-layout-toast button { flex-shrink: 0; font-size: 20px; padding: 4px 12px; }
+@media (max-width: 900px) {
+  .visual-layout-editor--editing { padding-bottom: 260px; }
+  .visual-layout-toolbar { inset-inline: 8px; flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; }
+  .visual-layout-toolbar__actions { flex-shrink: 1; }
+  .visual-layout-toolbar__actions button { flex: 1 1 90px; padding-inline: 8px; }
+}
+@media (max-width: 380px) {
+  .visual-layout-editor--editing { padding-bottom: 340px; }
+}

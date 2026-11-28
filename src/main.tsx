@@ -35,6 +35,9 @@ import { ProcessSection } from "./components/ProcessSection";
 import { orderProjects, type SiteOrder } from "./lib/siteOrder";
 import { experienceInterval } from "./lib/experienceDuration";
 import { shuffleItems } from "./lib/shuffle";
+import { VisualLayoutEditor, type LayoutEditingControls } from "./components/VisualLayoutEditor";
+import { defaultProcessSteps, resolveProcessSteps, type ProcessStep } from "./lib/processSteps";
+import { resolveExperienceMilestones } from "./lib/experienceMilestones";
 
 type Project = PublicProject;
 type Profile = {
@@ -215,7 +218,7 @@ const fallbackProfile: Profile = {
     "Conte o que você está construindo e vamos pensar juntos nos próximos passos.",
 };
 
-function App({ projectLayout, order }: { projectLayout: ProjectLayout; order: SiteOrder }) {
+function App({ projectLayout, order, editor }: { projectLayout: ProjectLayout; order: SiteOrder; editor?: LayoutEditingControls | null }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [profile, setProfile] = useState<Profile>(fallbackProfile);
   const [company, setCompany] = useState<PublicCompany>({
@@ -227,6 +230,8 @@ function App({ projectLayout, order }: { projectLayout: ProjectLayout; order: Si
   const [clients, setClients] = useState<Client[]>([]);
   const [experiences, setExperiences] = useState<Experience[]>([]);
   const [experienceTotalDays, setExperienceTotalDays] = useState<number | null>(null);
+  const [milestones, setMilestones] = useState<ReturnType<typeof resolveExperienceMilestones>>([]);
+  const [processSteps, setProcessSteps] = useState<ProcessStep[]>([]);
   const closeMenu = () => setMenuOpen(false);
 
   useEffect(() => {
@@ -234,6 +239,12 @@ function App({ projectLayout, order }: { projectLayout: ProjectLayout; order: Si
     // Aggregate only: hidden companies, roles, descriptions and dates stay private.
     void Promise.resolve(supabase.rpc("get_experience_total_days"))
       .then(({ data, error }) => { if (!error && Number.isSafeInteger(data) && data >= 0) setExperienceTotalDays(data); }).catch(() => {});
+    void Promise.resolve(supabase.rpc("get_experience_milestones"))
+      .then(({ data, error }) => { if (!error) setMilestones(resolveExperienceMilestones(data)); }).catch(() => {});
+    // Separate query keeps older schemas and the other site texts working.
+    void Promise.resolve(supabase.from("site_content").select("process_steps").eq("id", "main").maybeSingle())
+      .then(({ data, error }) => setProcessSteps(!error && data ? resolveProcessSteps(data.process_steps) : defaultProcessSteps))
+      .catch(() => setProcessSteps(defaultProcessSteps));
     // Optional new tables fail closed without interrupting existing sections.
     void Promise.resolve(supabase.from("clients").select("id,name,description,website,logo_url,is_published,sort_order,created_at").eq("is_published", true).order("created_at").order("id"))
       .then(({ data, error }) => { if (!error && data) setClients(data as Client[]); }).catch(() => {});
@@ -335,7 +346,7 @@ function App({ projectLayout, order }: { projectLayout: ProjectLayout; order: Si
   const visibleSections = order.sections_order.filter(id => !["apresentacao", "conhecimentos"].includes(id)
     && (id !== "projetos" || profile.show_projects)
     && (id !== "clientes" || clients.length > 0)
-    && (id !== "experiencias" || (experienceTotalDays ?? 0) > 0 || experiences.some(item => item.is_published && experienceInterval(item))));
+    && (id !== "experiencias" || (experienceTotalDays ?? 0) > 0 || milestones.length > 0 || experiences.some(item => item.is_published && experienceInterval(item))));
   const sectionNumber = (id: string) => String(visibleSections.indexOf(id as typeof visibleSections[number]) + 1).padStart(2, "0");
 
   return (
@@ -359,7 +370,7 @@ function App({ projectLayout, order }: { projectLayout: ProjectLayout; order: Si
         </nav>
       </header>
       <main id="top">
-        <OrderedSections order={order.sections_order}>
+        <OrderedSections order={order.sections_order} onReorder={editor?.reorderSections} disabled={editor?.disabled}>
         <section id="apresentacao" className="hero">
           <div className="hero-copy">
             <h1>
@@ -452,12 +463,12 @@ function App({ projectLayout, order }: { projectLayout: ProjectLayout; order: Si
                 </h2>
                 <p>Alguns projetos que mostram como penso, construo e entrego.</p>
               </div>
-              <ProjectCollection projects={orderProjects(projects, order.projects_order).map((project, index) => ({ ...project, number: String(index + 1).padStart(2, "0") }))} layout={projectLayout} knowledge={tools} />
+              <ProjectCollection projects={orderProjects(projects, order.projects_order).map((project, index) => ({ ...project, number: String(index + 1).padStart(2, "0") }))} layout={projectLayout} knowledge={tools} onReorder={editor ? items => editor.reorderProjects(items.flatMap(item => item.id ? [item.id] : [])) : undefined} sortingDisabled={editor?.disabled} />
             </div>
           </section>
         )}
-        <ExperienceSection id="experiencias" experiences={experiences} totalDays={experienceTotalDays} />
-        <ProcessSection id="processo" title={profile.process_title} text={profile.process_text} kicker={`/ ${sectionNumber("processo")} — processo`} />
+        <ExperienceSection id="experiencias" experiences={experiences} totalDays={experienceTotalDays} milestones={milestones} />
+        <ProcessSection id="processo" title={profile.process_title} text={profile.process_text} steps={processSteps} kicker={`/ ${sectionNumber("processo")} — processo`} />
         <section id="contato" className="contact page-section">
           <div className="section-kicker">/ {sectionNumber("contato")} — contato</div>
           <div className="contact-content">
@@ -510,4 +521,4 @@ function App({ projectLayout, order }: { projectLayout: ProjectLayout; order: Si
 
 const root = createRoot(document.getElementById("root")!);
 const isAdmin = window.location.pathname.replace(/\/+$/, "") === "/admin" || hasRecoveryCallback();
-root.render(<SitePresentation>{(settings) => isAdmin ? <AdminApp /> : <App projectLayout={settings.projects_layout} order={settings} />}</SitePresentation>);
+root.render(<SitePresentation>{(settings) => isAdmin ? <AdminApp /> : <VisualLayoutEditor settings={settings}>{editor => <App projectLayout={settings.projects_layout} order={editor?.order ?? settings} editor={editor} />}</VisualLayoutEditor>}</SitePresentation>);

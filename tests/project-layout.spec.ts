@@ -114,6 +114,11 @@ for (const layout of layouts) {
       const image = cards.nth(0).locator('.project-public-logo');
       await expect(image).toHaveAttribute('src', logo);
       await expect(image).toHaveAttribute('alt', '');
+      const logoSize = width <= 780 ? '36px' : '44px';
+      await expect(image).toHaveCSS('width', logoSize);
+      await expect(image).toHaveCSS('height', logoSize);
+      await expect(cards.nth(1).locator('.project-public-mark')).toHaveCSS('width', logoSize);
+      await expect(cards.nth(1).locator('.project-public-mark')).toHaveCSS('height', logoSize);
       await expect.poll(() => image.evaluate(async (img: HTMLImageElement) => {
         if (!img.complete || !img.naturalWidth) return false;
         await img.decode();
@@ -142,8 +147,11 @@ for (const layout of layouts) {
         for (const box of boxes) expect(Math.abs(boxes[0].height - box.height)).toBeLessThan(1);
         expect(Math.abs(boxes[0].stackBottom - boxes[1].stackBottom)).toBeLessThan(1);
         for (let index = 0; index < boxes.length; index++) {
-          const column = index % columns;
-          expect(Math.abs(boxes[index].x - boxes[column].x)).toBeLessThan(1);
+          const rowStart = Math.floor(index / columns) * columns;
+          const rowLength = Math.min(columns, boxes.length - rowStart);
+          const gap = boxes[1].x - boxes[0].x - boxes[0].width;
+          const offset = (columns - rowLength) * (boxes[0].width + gap) / 2;
+          expect(Math.abs(boxes[index].x - boxes[index % columns].x - offset)).toBeLessThan(1);
           if (index >= columns) expect(boxes[index].y).toBeGreaterThanOrEqual(boxes[index - columns].y + boxes[index - columns].height);
         }
         await expect(cards.nth(0)).toHaveCSS('display', 'flex');
@@ -172,7 +180,7 @@ for (const layout of layouts) {
       const queries = mock.calls.filter(call => call.method === 'GET' && call.path === '/rest/v1/site_content');
       expect(queries.some(call => new URLSearchParams(call.query).get('select')?.split(',').map(column => column.trim()).includes('projects_layout'))).toBe(true);
       expect(mock.calls.filter(call => ['POST', 'PATCH', 'DELETE'].includes(call.method)
-        && call.path !== '/rest/v1/rpc/get_experience_total_days')).toEqual([]);
+        && !['/rest/v1/rpc/get_experience_total_days', '/rest/v1/rpc/get_experience_milestones'].includes(call.path))).toEqual([]);
     });
   }
 

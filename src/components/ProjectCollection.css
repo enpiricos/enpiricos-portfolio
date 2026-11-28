@@ -1,4 +1,4 @@
-.project-list[data-layout] {
+.project-list {
   grid-template-columns: minmax(0, 1fr);
   list-style: none;
   margin: 0;
@@ -6,8 +6,28 @@
   padding: 0;
 }
 
+.sortable-list > .project-list {
+  display: grid;
+  gap: 12px;
+}
+
 .project-list .project-collection-item {
   min-width: 0;
+  position: relative;
+}
+
+.project-sort-handle {
+  background: #fff;
+  border-radius: 6px;
+  color: #171717;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+}
+
+.project-list .project-sort-handle + .project-card {
+  padding-top: 56px;
 }
 
 .project-list .project-card {
@@ -35,8 +55,8 @@
 .project-list .project-public-logo,
 .project-list .project-public-mark {
   background: transparent;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
 }
 
 .project-list .project-public-mark > svg {
@@ -47,8 +67,8 @@
 @media (max-width: 780px) {
   .project-list .project-public-logo,
   .project-list .project-public-mark {
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
   }
 }
 
@@ -107,8 +127,18 @@
 
 @media (min-width: 640px) {
   .project-list.project-layout-grid {
+    --project-column-gap: 12px;
+    column-gap: var(--project-column-gap);
     grid-auto-rows: 1fr;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Offset the final row by half of each missing card plus its gap.
+   Moving the list items preserves track sizes, equal row heights and DOM order. */
+@media (min-width: 640px) and (width < 1100px) {
+  .project-layout-grid > .project-collection-item:nth-child(2n + 1):last-child {
+    translate: calc(50% + var(--project-column-gap) / 2);
   }
 }
 
@@ -118,9 +148,34 @@
   }
 }
 
+@media (min-width: 1100px) and (width < 1440px) {
+  .project-layout-grid > .project-collection-item:nth-child(3n + 1):last-child {
+    translate: calc(100% + var(--project-column-gap));
+  }
+
+  .project-layout-grid > .project-collection-item:nth-child(3n + 1):nth-last-child(2),
+  .project-layout-grid > .project-collection-item:nth-child(3n + 1):nth-last-child(2) ~ .project-collection-item {
+    translate: calc(50% + var(--project-column-gap) / 2);
+  }
+}
+
 @media (min-width: 1440px) {
   .project-list.project-layout-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .project-layout-grid > .project-collection-item:nth-child(4n + 1):last-child {
+    translate: calc(150% + var(--project-column-gap) * 1.5);
+  }
+
+  .project-layout-grid > .project-collection-item:nth-child(4n + 1):nth-last-child(2),
+  .project-layout-grid > .project-collection-item:nth-child(4n + 1):nth-last-child(2) ~ .project-collection-item {
+    translate: calc(100% + var(--project-column-gap));
+  }
+
+  .project-layout-grid > .project-collection-item:nth-child(4n + 1):nth-last-child(3),
+  .project-layout-grid > .project-collection-item:nth-child(4n + 1):nth-last-child(3) ~ .project-collection-item {
+    translate: calc(50% + var(--project-column-gap) / 2);
   }
 }
 

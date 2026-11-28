@@ -1,5 +1,6 @@
 import { test as base, expect, type BrowserContext, type Page, type Route } from '@playwright/test';
-import { experienceDuration, type ExperiencePeriod } from '../../src/lib/experienceDuration';
+import { experienceDuration, experienceInterval, utcToday, type ExperiencePeriod } from '../../src/lib/experienceDuration';
+import { defaultProcessSteps } from '../../src/lib/processSteps';
 
 export const SUPABASE_URL = 'https://portfolio-test.supabase.co';
 export const MOCK_EMAIL = 'admin@example.test';
@@ -8,6 +9,33 @@ export const LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64
 export const logoFile = { name: 'e2e-logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(LOGO_SVG) };
 
 export type Row = Record<string, unknown> & { id?: string; is_published?: boolean };
+// PostgREST eq on uuid[]/text[] accepts PostgreSQL array literals, not JSON.
+function parsePgArray(value: string): (string | null)[] | null {
+  if (!value.startsWith('{') || !value.endsWith('}')) return null;
+  if (value === '{}') return [];
+  const result: (string | null)[] = [];
+  let index = 1;
+  while (index < value.length - 1) {
+    let item = '';
+    const quoted = value[index] === '"';
+    if (quoted) index++;
+    let closed = !quoted;
+    while (index < value.length - 1) {
+      const char = value[index++];
+      if (char === '\\') {
+        if (index >= value.length - 1) return null;
+        item += value[index++];
+      } else if (quoted && char === '"') { closed = true; break; }
+      else if (!quoted && (char === ',' || char === '}')) { index--; break; }
+      else item += char;
+    }
+    if (!closed || (!quoted && !item)) return null;
+    result.push(!quoted && item === 'NULL' ? null : item);
+    if (index === value.length - 1) return result;
+    if (value[index++] !== ',' || index === value.length - 1) return null;
+  }
+  return null;
+}
 export type Table = 'admin_users' | 'company_profile' | 'developer_profile' | 'site_content' | 'projects' | 'tools' | 'clients' | 'experiences';
 type Call = { method: string; path: string; query: string; body: unknown; authorization: string | null };
 type Failure = { table: Table; method: string; message: string };
@@ -46,7 +74,7 @@ function seed(): Record<Table, Row[]> {
     tools: [{ id: 'tool-1', name: 'React', category: 'Frontend', icon: '', icon_name: 'React', icon_url: '', sort_order: 1, is_published: true, created_at: '2026-01-01T00:00:00Z' }],
     company_profile: [{ id: 'main', legal_name: 'Empresa E2E', trade_name: 'Portfólio E2E', cnpj: '12345678000190', contact_email: 'empresa@example.test', phone: '62999998888', address: 'Rua de teste', city: 'Goiânia', state: 'GO', zip_code: '74000000', website: '', instagram_url: '', linkedin_url: '', youtube_url: '', whatsapp_url: '' }],
     developer_profile: [{ id: 'main', full_name: 'Pessoa E2E', role: 'Desenvolvedor', bio: 'Bio de teste', contact_email: MOCK_EMAIL, phone: '62988887777', avatar_url: '', github_url: '', linkedin_url: '', instagram_url: '' }],
-    site_content: [{ id: 'main', show_projects: true, page_title: 'Eliseu Guimarães — Engenheiro de Software', projects_layout: 'list', sections_order: ['apresentacao', 'conhecimentos', 'sobre', 'clientes', 'projetos', 'experiencias', 'processo', 'contato'], projects_order: [], hero_kicker: '', hero_title: 'Conteúdo carregado do mock E2E', hero_lede: 'Texto principal E2E.', about_title: 'Sobre a pessoa E2E', about_text_one: 'Primeiro texto E2E.', about_text_two: 'Segundo texto E2E.', process_title: 'Processo E2E', process_text: 'Como fazemos E2E.', contact_title: 'Contato E2E', contact_text: 'Converse pelo teste.' }],
+    site_content: [{ id: 'main', process_steps: structuredClone(defaultProcessSteps), show_projects: true, page_title: 'Eliseu Guimarães — Engenheiro de Software', projects_layout: 'list', sections_order: ['apresentacao', 'conhecimentos', 'sobre', 'clientes', 'projetos', 'experiencias', 'processo', 'contato'], projects_order: [], hero_kicker: '', hero_title: 'Conteúdo carregado do mock E2E', hero_lede: 'Texto principal E2E.', about_title: 'Sobre a pessoa E2E', about_text_one: 'Primeiro texto E2E.', about_text_two: 'Segundo texto E2E.', process_title: 'Processo E2E', process_text: 'Como fazemos E2E.', contact_title: 'Contato E2E', contact_text: 'Converse pelo teste.' }],
   };
 }
 
@@ -215,6 +243,22 @@ export class SupabaseMock {
       if (method === 'DELETE') { this.storage.delete(key); this.storageContentTypes.delete(key); return json({}); }
     }
 
+    if (url.pathname === '/rest/v1/rpc/get_experience_milestones' && method === 'POST') {
+      const today = utcToday();
+      const valid = this.tables.experiences.filter(row => experienceInterval(row as ExperiencePeriod, today) !== null);
+      if (valid.some(row => row.is_published === true)) return json([]);
+      const distinct = new Map<string, { start_year: number; end_year: number; is_current: boolean; summary: string }>();
+      for (const row of valid.filter(row => row.is_published === false)) {
+        const milestone = {
+          start_year: Number((row.start_date as string).slice(0, 4)),
+          end_year: Number(((row.end_date ?? today) as string).slice(0, 4)),
+          is_current: row.end_date === null,
+          summary: Array.from(typeof row.description === 'string' ? row.description.trim() : '').slice(0, 220).join(''),
+        };
+        distinct.set(JSON.stringify(milestone), milestone);
+      }
+      return json([...distinct.values()].sort((a, b) => a.start_year - b.start_year || a.end_year - b.end_year || Number(a.is_current) - Number(b.is_current) || a.summary.localeCompare(b.summary)));
+    }
     if (url.pathname === '/rest/v1/rpc/get_experience_total_days' && method === 'POST') {
       // Mimics the scalar aggregate, never a public query of hidden rows.
       return json(experienceDuration(this.tables.experiences.map(row => ({ ...row, is_published: true })) as ExperiencePeriod[]).totalDays);
@@ -230,7 +274,14 @@ export class SupabaseMock {
       // icon_name/icon_url/logo_url columns really cause a regression failure.
       const matches = (row: Row) => [...url.searchParams].every(([key, value]) => {
         if (['select', 'order', 'limit', 'offset', 'on_conflict'].includes(key)) return true;
-        if (value.startsWith('eq.')) return String(row[key]) === value.slice(3);
+        if (value.startsWith('eq.')) {
+          const stored = row[key];
+          if (Array.isArray(stored)) {
+            const expected = parsePgArray(value.slice(3));
+            return expected !== null && JSON.stringify(stored) === JSON.stringify(expected);
+          }
+          return (stored !== null && typeof stored === 'object' ? JSON.stringify(stored) : String(stored)) === value.slice(3);
+        }
         if (value.startsWith('neq.')) return String(row[key]) !== value.slice(4);
         throw new Error(`Filtro não implementado no mock: ${key}=${value}`);
       });
