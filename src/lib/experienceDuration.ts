@@ -60,6 +60,12 @@ export function experienceDuration(periods: readonly ExperiencePeriod[], today =
     }
   }
   if (merged) totalDays += merged[1] - merged[0];
+  return formatExperienceDuration(totalDays);
+}
+
+/** Format a server-computed total without receiving private experience rows. */
+export function formatExperienceDuration(value: number): ExperienceDuration {
+  const totalDays = Number.isSafeInteger(value) && value >= 0 ? value : 0;
   const years = Math.floor(totalDays / YEAR_DAYS);
   const months = Math.floor((totalDays - years * YEAR_DAYS) / MONTH_DAYS);
   const days = Math.floor(totalDays - years * YEAR_DAYS - months * MONTH_DAYS);

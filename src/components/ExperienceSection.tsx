@@ -1,5 +1,5 @@
 import { BriefcaseBusiness, Clock3 } from "lucide-react";
-import { experienceDuration, experienceInterval, formatExperienceDate, utcToday } from "../lib/experienceDuration";
+import { experienceDuration, experienceInterval, formatExperienceDate, formatExperienceDuration, utcToday } from "../lib/experienceDuration";
 import "./ExperienceManager.css";
 
 export type Experience = {
@@ -13,12 +13,12 @@ export type Experience = {
   created_at?: string;
 };
 
-export function ExperienceSection({ experiences, id = "experiencias" }: { experiences: Experience[]; id?: string }) {
+export function ExperienceSection({ experiences, totalDays, id = "experiencias" }: { experiences: Experience[]; totalDays?: number | null; id?: string }) {
   const today = utcToday();
   const published = experiences.filter(item => item.is_published === true && experienceInterval(item, today))
     .sort((a, b) => b.start_date.localeCompare(a.start_date) || a.id.localeCompare(b.id));
-  if (!published.length) return null;
-  const duration = experienceDuration(published, today);
+  const duration = totalDays != null ? formatExperienceDuration(totalDays) : experienceDuration(published, today);
+  if (!published.length && duration.totalDays === 0) return null;
   return (
     <section id={id} className="page-section experience-section" aria-label="Experiência profissional">
       <div className="section-kicker">Trajetória</div>
@@ -28,11 +28,11 @@ export function ExperienceSection({ experiences, id = "experiencias" }: { experi
           <Clock3 aria-hidden="true" />
           <div>
             <strong>{duration.label} de experiência</strong>
-            <p>Tempo acumulado dos períodos publicados, sem sobreposição.</p>
+            <p>Tempo acumulado da trajetória, sem contar períodos simultâneos duas vezes.</p>
             <small>Datas inicial e final incluídas; anos e meses aproximados.</small>
           </div>
         </div>
-        <ol className="experience-timeline" aria-label="Experiências profissionais">
+        {published.length > 0 && <ol className="experience-timeline" aria-label="Experiências profissionais">
           {published.map(item => (
             <li key={item.id} className="experience-entry">
               <BriefcaseBusiness aria-hidden="true" />
@@ -48,7 +48,7 @@ export function ExperienceSection({ experiences, id = "experiencias" }: { experi
               </div>
             </li>
           ))}
-        </ol>
+        </ol>}
       </div>
     </section>
   );

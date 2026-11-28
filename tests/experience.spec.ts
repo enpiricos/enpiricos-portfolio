@@ -112,7 +112,9 @@ for (const width of [375, 1440]) {
     await expect(modal.getByRole("switch", { name: "Exibir experiência no site", exact: true })).toHaveAttribute("aria-checked", "false");
     await modal.getByRole("button", { name: "Cancelar", exact: true }).click();
     await publicReady(page);
-    await expect(page.locator("#experiencias")).toHaveCount(0);
+    await expect(page.locator("#experiencias .experience-highlight strong")).toHaveText("1 ano e 0 meses de experiência");
+    await expect(page.locator("#experiencias .experience-entry")).toHaveCount(0);
+    await expect(page.locator("#experiencias")).not.toContainText("Empresa fictícia E2E");
     await page.goto("/admin");
     await page.getByRole("button", { name: "Experiências", exact: true }).click();
     await expect(row.getByRole("switch")).toHaveAttribute("aria-checked", "false");
@@ -148,24 +150,50 @@ for (const width of [375, 1440]) {
   });
 }
 
-test("público une sobreposições e lacunas, exclui ocultos e mostra trabalho atual", async ({ page, mock }) => {
+test("público une períodos ocultos sem expor detalhes e mostra trabalho atual publicado", async ({ page, mock }) => {
   await page.clock.setFixedTime(new Date("2026-11-28T00:15:00Z"));
-  mock.tables.experiences = [sample({ id: "a", start_date: "2026-01-01", end_date: "2026-01-10" }), sample({ id: "b", start_date: "2026-01-05", end_date: "2026-01-20" }), sample({ id: "c", start_date: "2026-11-28", end_date: null }), sample({ id: "d", company: "Oculta E2E", start_date: "2000-01-01", end_date: null, is_published: false })];
+  mock.tables.experiences = [sample({ id: "a", start_date: "2026-01-01", end_date: "2026-01-10" }), sample({ id: "b", start_date: "2026-01-05", end_date: "2026-01-20" }), sample({ id: "c", start_date: "2026-11-28", end_date: null }), sample({ id: "d", company: "Oculta E2E", start_date: "2026-01-15", end_date: "2026-01-25", is_published: false })];
   await publicReady(page);
   const section = page.locator("#experiencias");
-  await expect(section.locator(".experience-highlight strong")).toHaveText("21 dias de experiência");
+  await expect(section.locator(".experience-highlight strong")).toHaveText("26 dias de experiência");
   await expect(section.locator(".experience-entry")).toHaveCount(3);
   await expect(section.locator(".experience-current")).toHaveText("Atual");
   await expect(section).not.toContainText("Oculta E2E");
-  await expect(section).toContainText("Tempo acumulado dos períodos publicados, sem sobreposição.");
+  await expect(section).toContainText("Tempo acumulado da trajetória, sem contar períodos simultâneos duas vezes.");
+  const publicQuery = mock.calls.find(call => call.path === '/rest/v1/experiences');
+  expect(new URLSearchParams(publicQuery!.query).get('is_published')).toBe('eq.true');
+  expect(mock.calls.some(call => call.path === '/rest/v1/rpc/get_experience_total_days')).toBe(true);
 });
 
-test("vazio, só ocultos e só datas inválidas não inventam destaque", async ({ page, mock }) => {
-  for (const rows of [[], [sample({ is_published: false })], [sample({ start_date: "2024-02-30" }), sample({ start_date: "2099-01-01", end_date: null })]]) {
+test("vazio e só datas inválidas não inventam destaque", async ({ page, mock }) => {
+  for (const rows of [[], [sample({ start_date: "2024-02-30" }), sample({ start_date: "2099-01-01", end_date: null })]]) {
     mock.tables.experiences = rows;
     await publicReady(page);
     await expect(page.locator("#experiencias")).toHaveCount(0);
     await expect(page.locator(".experience-highlight")).toHaveCount(0);
+  }
+});
+
+test("todas ocultas mantêm total e navegação sem revelar cargos, empresas ou datas", async ({ page, mock }) => {
+  mock.tables.experiences = [sample({ is_published: false, company: 'Empresa confidencial', role: 'Cargo confidencial', description: 'Descrição confidencial' })];
+  await publicReady(page);
+  const section = page.locator('#experiencias');
+  await expect(section.locator('.experience-highlight strong')).toHaveText('29 dias de experiência');
+  await expect(page.locator('nav a[href="#experiencias"]')).toHaveCount(1);
+  await expect(section.locator('ol, .experience-entry, time')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('confidencial');
+  await page.reload();
+  await expect(section.locator('.experience-highlight strong')).toHaveText('29 dias de experiência');
+});
+
+test("RPC ausente ou inválido preserva somente dados publicados sem liberar ocultos", async ({ page, mock }) => {
+  mock.tables.experiences = [sample(), sample({ id: 'private', company: 'Empresa confidencial', is_published: false, start_date: '2000-01-01', end_date: null })];
+  for (const body of ['{"code":"PGRST202","message":"RPC unavailable"}', '-1', '1.5', 'null', '"1000"']) {
+    await page.route('**/rest/v1/rpc/get_experience_total_days', route => route.fulfill({ status: body.startsWith('{') ? 404 : 200, contentType: 'application/json', body }));
+    await publicReady(page);
+    await expect(page.locator('.experience-highlight strong')).toHaveText('29 dias de experiência');
+    await expect(page.locator('body')).not.toContainText('Empresa confidencial');
+    await page.unroute('**/rest/v1/rpc/get_experience_total_days');
   }
 });
 

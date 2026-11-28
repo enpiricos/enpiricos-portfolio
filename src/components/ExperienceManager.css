@@ -52,4 +52,7 @@
   .experience-highlight > svg { flex-basis: 22px; height: 22px; }
   .experience-entry { gap: 14px; }
   .experience-entry h3 { font-size: 24px; }
+  .experience-content h2 { font-size: clamp(32px, 8.5vw, 48px); }
+  .experience-highlight { margin-block: 24px; }
+  .experience-highlight strong { font-size: clamp(22px, 6vw, 30px); }
 }

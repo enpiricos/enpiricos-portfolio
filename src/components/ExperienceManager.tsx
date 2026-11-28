@@ -135,7 +135,7 @@ export function ExperienceManager({ ui, notify }: { ui: AdminUi; notify: (messag
   return (
     <section className="admin-panel experience-manager" aria-label="Gerenciar experiências">
       <div className="panel-heading experience-manager-heading">
-        <div><h2>Experiências</h2><p>Cadastre sua trajetória profissional e os períodos que entram no tempo de experiência do site.</p></div>
+        <div><h2>Experiências</h2><p>Cadastre sua trajetória profissional. Ocultar esconde os detalhes, mas o período continua no tempo total do site. Excluir remove também o período do cálculo.</p></div>
         <button className="admin-primary" type="button" disabled={loading || !!loadError || busy} onClick={() => open()}><Plus aria-hidden="true" /> Nova experiência</button>
       </div>
       {loading ? <p role="status">Carregando experiências…</p> : loadError ? (
@@ -164,7 +164,7 @@ export function ExperienceManager({ ui, notify }: { ui: AdminUi; notify: (messag
             <Field name="start_date" label="Data de início"><input type="date" name="start_date" required max={today} value={draft.start_date} onChange={e => change("start_date", e.target.value)} /></Field>
             <div className="experience-form-toggle"><button type="button" role="switch" aria-checked={draft.current} aria-label="Trabalho atual" onClick={() => change("current", !draft.current)}><span aria-hidden="true">{draft.current ? <Check /> : <X />}</span>Trabalho atual</button><p>Quando ativo, o período vai até hoje e não exige data de término.</p></div>
             {!draft.current && <Field name="end_date" label="Data de término"><input type="date" name="end_date" required min={draft.start_date || undefined} max={today} value={draft.end_date} onChange={e => change("end_date", e.target.value)} /></Field>}
-            <div className="experience-form-toggle"><button type="button" role="switch" aria-checked={draft.is_published} aria-label="Exibir experiência no site" onClick={() => change("is_published", !draft.is_published)}><span aria-hidden="true">{draft.is_published ? <Check /> : <X />}</span>{draft.is_published ? "Exibido no site" : "Oculto do site"}</button><p>Inclui o período na seção e no tempo total de experiência. Aplicado ao salvar.</p></div>
+            <div className="experience-form-toggle"><button type="button" role="switch" aria-checked={draft.is_published} aria-label="Exibir experiência no site" onClick={() => change("is_published", !draft.is_published)}><span aria-hidden="true">{draft.is_published ? <Check /> : <X />}</span>{draft.is_published ? "Exibido no site" : "Oculto do site"}</button><p>Controla somente os detalhes da experiência. Mesmo oculta, conta no tempo total. Aplicado ao salvar.</p></div>
           </fieldset>
           <div className="experience-form-actions"><button type="button" className="admin-secondary" disabled={busy} onClick={close}>Cancelar</button><button type="submit" className="admin-primary" disabled={busy}>{busy ? "Salvando…" : "Salvar experiência"}</button></div>
         </form>

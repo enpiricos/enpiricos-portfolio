@@ -10,6 +10,7 @@ const separate = "migrations/20261121000100_separate_company_developer.sql";
 const sectionVisibility = "migrations/20261127000100_project_section_visibility.sql";
 const presentation = "migrations/20261128000100_site_presentation.sql";
 const engagements = "migrations/20261128000200_clients_experiences_order.sql";
+const experienceTotal = "migrations/20261128000300_public_experience_total.sql";
 async function database() {
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(`
@@ -38,6 +39,7 @@ test("migrations têm versões únicas e sequência de dependências válida", a
     "20261127000100_project_section_visibility.sql",
     "20261128000100_site_presentation.sql",
     "20261128000200_clients_experiences_order.sql",
+    "20261128000300_public_experience_total.sql",
   ]);
 });
 
@@ -59,6 +61,7 @@ test("inicialização e reexecução das migrations não apagam perfis nem dupli
     await db.exec(await sql(sectionVisibility));
     await db.exec(await sql(presentation));
     await db.exec(await sql(engagements));
+    await db.exec(await sql(experienceTotal));
     expect((await db.query("select show_projects from site_content")).rows).toEqual([{ show_projects: true }]);
     await db.exec(`
       update developer_profile set full_name='Perfil salvo no admin', phone='(62) 98888-7777';
@@ -92,6 +95,7 @@ test("inicialização e reexecução das migrations não apagam perfis nem dupli
       await db.exec(await sql(sectionVisibility));
       await db.exec(await sql(presentation));
       await db.exec(await sql(engagements));
+      await db.exec(await sql(experienceTotal));
     }
     const after = await Promise.all(
       tables.map((table) =>
@@ -143,6 +147,42 @@ test("clientes e experiências: RLS oculta rascunhos e restringe escrita aos adm
   } finally { await db.close(); }
 }, 30_000);
 
+test("total público inclui ocultas sem expor detalhes nem duplicar períodos", async () => {
+  const db = await database();
+  try {
+    const files = (await readdir(new URL("../supabase/migrations/", import.meta.url))).filter(file => file.endsWith('.sql')).sort();
+    for (const file of files) await db.exec(await sql('migrations/' + file));
+    expect((await db.query('select get_experience_total_days() as days')).rows).toEqual([{ days: 0 }]);
+    await db.exec(`insert into experiences(company,role,start_date,end_date,is_published) values
+      ('Pública','Dev','2024-01-01','2024-01-10',true),
+      ('Empresa secreta','Cargo privado','2024-01-05','2024-01-20',false),
+      ('Duplicada','Dev','2024-01-05','2024-01-20',false),
+      ('Contida','Dev','2024-01-07','2024-01-09',false),
+      ('Adjacente','Dev','2024-01-21','2024-01-21',false),
+      ('Lacuna','Dev','2024-02-01','2024-02-10',false),
+      ('Futura','Dev','2099-01-01',null,false);
+      set role anon;`);
+    expect((await db.query('select get_experience_total_days() as days')).rows).toEqual([{ days: 31 }]);
+    expect((await db.query('select company from experiences')).rows).toEqual([{ company: 'Pública' }]);
+    await expect(db.exec("update experiences set is_published=true")).rejects.toThrow();
+    await expect(db.query("select get_experience_total_days('2024-01-01')")).rejects.toThrow();
+    await db.exec(`reset role; update experiences set is_published=false;
+      insert into experiences(company,role,start_date,end_date,is_published) values
+      ('Bissexto','Dev','2024-02-28','2024-03-01',false);
+      set role authenticated;`);
+    expect((await db.query('select get_experience_total_days() as days')).rows).toEqual([{ days: 34 }]);
+    expect((await db.query('select * from experiences')).rows).toEqual([]);
+    await db.exec(`reset role; insert into experiences(company,role,start_date,is_published)
+      values('Atual','Dev',(now() at time zone 'UTC')::date,false); set role anon;`);
+    expect((await db.query('select get_experience_total_days() as days')).rows).toEqual([{ days: 35 }]);
+    await db.exec('reset role;');
+    await db.exec(await sql(experienceTotal));
+    expect((await db.query('select get_experience_total_days() as days')).rows).toEqual([{ days: 35 }]);
+    await db.exec("delete from experiences where company='Lacuna'; set role anon;");
+    expect((await db.query('select get_experience_total_days() as days')).rows).toEqual([{ days: 25 }]);
+  } finally { await db.close(); }
+}, 30_000);
+
 test("Preview vazio inicializa só pelas migrations, na ordem real, sem depender de schema.sql manual", async () => {
   const db = await database();
   try {
@@ -153,7 +193,7 @@ test("Preview vazio inicializa só pelas migrations, na ordem real, sem depender
       await db.exec(await sql("migrations/" + file));
       await db.query("insert into supabase_migrations.schema_migrations(version) values ($1)", [file.split("_")[0]]);
     }
-    expect((await db.query("select version from supabase_migrations.schema_migrations")).rows).toHaveLength(8);
+    expect((await db.query("select version from supabase_migrations.schema_migrations")).rows).toHaveLength(9);
     expect((await db.query("select projects_order,sections_order from site_content where id='main'")).rows).toEqual([{ projects_order: [], sections_order: ['apresentacao','conhecimentos','sobre','clientes','projetos','experiencias','processo','contato'] }]);
     expect((await db.query("select * from clients")).rows).toEqual([]);
     expect((await db.query("select * from experiences")).rows).toEqual([]);

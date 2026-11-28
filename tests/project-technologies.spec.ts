@@ -50,7 +50,8 @@ for (const width of [375, 1440]) {
     }
     await publicReady(page);
     const card = page.locator('.project-card').filter({ hasText: 'Integração Intelipost E2E' });
-    await expect(card.locator('.project-stack')).toHaveText('React · Supabase · IA · Inteligência artificial');
+    await expect(card.locator('.project-stack')).toHaveText('');
+    for (const name of ['React', 'Supabase', 'IA · Inteligência artificial']) await expect(card.locator('.project-stack').getByRole('img', { name, exact: true })).toBeVisible();
     await expect(card.locator('.project-stack')).not.toContainText('[');
     await expect(card.locator('.project-top')).toContainText('Integração');
   });
@@ -75,7 +76,8 @@ test('tecnologias legadas são preservadas sem alteração e podem ser removidas
   await expect(dialog).toHaveCount(0);
   expect(JSON.parse(String(mock.tables.projects[0].stack))).toEqual(['React', 'API externa', 'C++']);
   await publicReady(page);
-  await expect(page.locator('.project-stack')).toHaveText('React · API externa · C++');
+  await expect(page.locator('.project-stack')).toHaveText('');
+  for (const name of ['React', 'API externa', 'C++']) await expect(page.locator('.project-stack').getByRole('img', { name, exact: false })).toBeVisible();
 });
 
 test('sem conhecimentos cadastrados informa como cadastrar e permite manter ou limpar stack antiga', async ({ page, mock }) => {

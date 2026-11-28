@@ -30,3 +30,46 @@
 .site-shell .socials { flex-wrap:wrap; gap:10px; }.site-shell .socials a { justify-content:center; min-height:44px; min-width:44px; }.site-shell .socials svg { height:26px; width:26px; }
 .site-shell .build-version { display:inline-block; font-size:11px; line-height:1.5; white-space:nowrap; text-transform:none; }
 @media (max-width:780px) { .project-title { gap:12px; }.project-public-logo,.project-public-mark { height:44px; width:44px; } }
+
+/* Keep content readable rather than hiding overflowing text on small screens. */
+.hero-copy, .about-content, .process-content, .contact-content { min-width: 0; }
+.hero h1, .about-content h2, .process-content h2, .contact h2,
+.about-profile-card > div:last-child, .contact-email, .contact-details { overflow-wrap: anywhere; }
+.about-portrait { flex: none; }
+.hero-actions { flex-wrap: wrap; }
+.contact-email { min-width: 0; max-width: 100%; }
+.contact-email svg { flex: none; }
+.menu-toggle { min-height: 44px; min-width: 44px; }
+@media (min-width: 781px) and (max-width: 1100px) {
+  .hero { gap: 28px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: auto; padding-block: 32px 64px; }
+  .hero h1 { font-size: clamp(48px, 7vw, 76px); }
+  .hero-panel { min-height: 420px; }
+  .hero-lede { font-size: 16px; }
+  .hero-actions { gap: 16px; }
+  .page-section { gap: 24px; grid-template-columns: minmax(0, 1fr); padding-block: 80px; }
+  .section-kicker { margin: 0; }
+  .section-intro { gap: 24px; flex-wrap: wrap; }
+  .footer { padding-inline: 38px; gap: 20px; flex-wrap: wrap; }
+}
+@media (max-width: 780px) {
+  .hero { padding-block: 36px 48px; }
+  .hero h1 { font-size: clamp(44px, 10.5vw, 74px); line-height: .98; }
+  .hero-lede { font-size: 16px; margin-block: 26px; }
+  .hero-panel { margin-top: 40px; min-height: 300px; }
+  .hero-actions { gap: 16px 20px; }
+  .hero-actions a { min-height: 44px; }
+  .page-section { padding-block: 56px; }
+  .section-kicker { margin-bottom: 24px; }
+  .about-content h2, .section-intro h2, .process-content h2, .contact h2 { font-size: clamp(34px, 8.5vw, 54px); line-height: 1.05; }
+  .about-profile-card { gap: 12px; }
+  .about-portrait { width: 66px; height: 66px; border-width: 5px; }
+  .about-profile-card span { line-height: 1.5; }
+  .nav-links { overflow-y: auto; overscroll-behavior: contain; gap: 12px; }
+  .nav-links a { align-items: center; display: inline-flex; min-height: 44px; }
+  .contact-email { align-items: flex-start; line-height: 1.6; }
+  .footer { gap: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .nav-links { transition: none; }
+}

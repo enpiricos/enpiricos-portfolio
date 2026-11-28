@@ -225,10 +225,14 @@ function App({ projectLayout, order }: { projectLayout: ProjectLayout; order: Si
   const [tools, setTools] = useState<Tool[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [experiences, setExperiences] = useState<Experience[]>([]);
+  const [experienceTotalDays, setExperienceTotalDays] = useState<number | null>(null);
   const closeMenu = () => setMenuOpen(false);
 
   useEffect(() => {
     if (!supabase) return;
+    // Aggregate only: hidden companies, roles, descriptions and dates stay private.
+    void Promise.resolve(supabase.rpc("get_experience_total_days"))
+      .then(({ data, error }) => { if (!error && Number.isSafeInteger(data) && data >= 0) setExperienceTotalDays(data); }).catch(() => {});
     // Optional new tables fail closed without interrupting existing sections.
     void Promise.resolve(supabase.from("clients").select("id,name,description,website,logo_url,is_published,sort_order,created_at").eq("is_published", true).order("created_at").order("id"))
       .then(({ data, error }) => { if (!error && data) setClients(data as Client[]); }).catch(() => {});
@@ -330,7 +334,7 @@ function App({ projectLayout, order }: { projectLayout: ProjectLayout; order: Si
   const visibleSections = order.sections_order.filter(id => !["apresentacao", "conhecimentos"].includes(id)
     && (id !== "projetos" || profile.show_projects)
     && (id !== "clientes" || clients.length > 0)
-    && (id !== "experiencias" || experiences.some(item => item.is_published && experienceInterval(item))));
+    && (id !== "experiencias" || (experienceTotalDays ?? 0) > 0 || experiences.some(item => item.is_published && experienceInterval(item))));
   const sectionNumber = (id: string) => String(visibleSections.indexOf(id as typeof visibleSections[number]) + 1).padStart(2, "0");
 
   return (
@@ -447,11 +451,11 @@ function App({ projectLayout, order }: { projectLayout: ProjectLayout; order: Si
                 </h2>
                 <p>Alguns projetos que mostram como penso, construo e entrego.</p>
               </div>
-              <ProjectCollection projects={orderProjects(projects, order.projects_order).map((project, index) => ({ ...project, number: String(index + 1).padStart(2, "0") }))} layout={projectLayout} />
+              <ProjectCollection projects={orderProjects(projects, order.projects_order).map((project, index) => ({ ...project, number: String(index + 1).padStart(2, "0") }))} layout={projectLayout} knowledge={tools} />
             </div>
           </section>
         )}
-        <ExperienceSection id="experiencias" experiences={experiences} />
+        <ExperienceSection id="experiencias" experiences={experiences} totalDays={experienceTotalDays} />
         <section id="processo" className="process page-section">
           <div className="section-kicker">/ {sectionNumber("processo")} — processo</div>
           <div className="process-content">

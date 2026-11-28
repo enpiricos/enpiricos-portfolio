@@ -20,6 +20,126 @@ test.beforeEach(async ({ context, baseURL }) => {
 });
 
 for (const width of [375, 1440]) {
+  test(`clientes compactos: conteúdo legível, logos proporcionais e toque de 44px em ${width}px`, async ({ page, mock }, testInfo) => {
+    await page.setViewportSize({ width, height: 1000 });
+    const wideLogo = 'clients/compact-wide.svg';
+    const tallLogo = 'clients/compact-tall.svg';
+    mock.storage.set(wideLogo, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 60"><path fill="#0055f0" d="M0 0h240v60H0z"/><text x="24" y="40" fill="white" font-size="28">AURORA</text></svg>'));
+    mock.storage.set(tallLogo, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 120"><path fill="#0055f0" d="M0 0h40v120H0z"/><path fill="white" d="M10 20h20v80H10z"/></svg>'));
+    const names = ['Aurora Digital', 'Horizonte', 'Ponto Norte', 'Cliente sem website',
+      'Cooperativa de tecnologia e soluções digitais para negócios locais', `Cliente${'SemEspacos'.repeat(7)}`];
+    const descriptions = ['Soluções web e integrações.', '', 'Parceria em produtos digitais.', '',
+      'Uma descrição extensa que permanece completa e legível em qualquer largura.\nSegunda linha preservada, sem cortes nem sobreposição.', `Referência: https://example.test/${'caminho'.repeat(14)}`];
+    mock.tables.clients.push(...names.map((name, index) => clientRow({
+      id: `compact-${index}`, name, description: descriptions[index],
+      website: index === 3 ? '' : `https://example.test/client-${index}`,
+      logo_url: index < 2 ? `${SUPABASE_URL}/storage/v1/object/public/profile-assets/${index === 0 ? wideLogo : tallLogo}` : '',
+    })));
+
+    await login(page);
+    await clientsTab(page);
+    const manager = page.getByRole('region', { name: 'Gerenciar clientes' });
+    const rows = manager.locator('.client-admin-item');
+    await expect(rows).toHaveCount(names.length);
+    for (const button of await manager.getByRole('button').all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    expect((await rows.first().boundingBox())!.height).toBeLessThanOrEqual(width === 375 ? 124 : 76);
+    for (const row of await rows.all()) {
+      expect(await row.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+      const copy = (await row.locator('.client-admin-copy').boundingBox())!;
+      const actions = (await row.locator('.client-actions').boundingBox())!;
+      expect(copy.x + copy.width <= actions.x + 1 || copy.y + copy.height <= actions.y + 1).toBe(true);
+    }
+    await manager.locator('img').evaluateAll(images => Promise.all(images.map(image => (image as HTMLImageElement).decode())));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await manager.screenshot({ path: testInfo.outputPath(`clients-compact-admin-${width}.png`) });
+
+    if (width === 375) {
+      for (const viewport of [320, 640, 641, 700, 768, 1024]) {
+        await page.setViewportSize({ width: viewport, height: 1000 });
+        expect(await manager.evaluate(element => element.scrollWidth <= element.clientWidth + 1), `${viewport}px`).toBe(true);
+        const leading = (await rows.first().locator('.client-admin-leading').boundingBox())!;
+        const actions = (await rows.first().locator('.client-actions').boundingBox())!;
+        expect(leading.width, `${viewport}px`).toBeGreaterThanOrEqual(200);
+        expect(leading.x + leading.width <= actions.x + 1 || leading.y + leading.height <= actions.y + 1, `${viewport}px`).toBe(true);
+        for (const button of await rows.first().getByRole('button').all()) {
+          const box = (await button.boundingBox())!;
+          expect(box.width, `${viewport}px`).toBeGreaterThanOrEqual(44);
+          expect(box.height, `${viewport}px`).toBeGreaterThanOrEqual(44);
+        }
+      }
+      await page.setViewportSize({ width, height: 1000 });
+    }
+
+    await publicReady(page);
+    const section = page.locator('#clientes');
+    const grid = section.locator('.clients-grid');
+    const cards = grid.locator('.client-card');
+    await expect(cards).toHaveCount(names.length);
+    const columns = await grid.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length);
+    expect(columns).toBe(width === 375 ? 1 : 4);
+    for (let index = 0; index < names.length; index++) {
+      await expect(cards.nth(index).locator('h3')).toHaveText(names[index]);
+      if (descriptions[index]) await expect(cards.nth(index).locator('p')).toHaveText(descriptions[index]);
+      else await expect(cards.nth(index).locator('p')).toHaveCount(0);
+    }
+    await expect(cards.nth(3).locator('a')).toHaveCount(0);
+    for (const image of await section.locator('img').all()) {
+      await image.scrollIntoViewIfNeeded();
+      expect(await image.evaluate(async (element: HTMLImageElement) => {
+        await element.decode();
+        return element.naturalWidth > 0 && element.naturalHeight > 0;
+      })).toBe(true);
+      await expect(image).toHaveCSS('object-fit', 'contain');
+      await expect(image).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    }
+    expect((await cards.first().boundingBox())!.height).toBeLessThanOrEqual(240);
+    for (const card of await cards.all()) {
+      const overflow = await card.evaluate(element => {
+        const bounds = element.getBoundingClientRect();
+        return [...element.children].filter(child => {
+          const box = child.getBoundingClientRect();
+          const style = getComputedStyle(child);
+          const outside = box.left < bounds.left - 1 || box.right > bounds.right + 1 || box.top < bounds.top - 1 || box.bottom > bounds.bottom + 1;
+          const clippedText = child.tagName !== 'IMG' && (child.scrollHeight > child.clientHeight + 1 || style.overflowY !== 'visible' || style.webkitLineClamp !== 'none');
+          return outside || clippedText;
+        }).map(child => ({ tag: child.tagName, text: child.textContent }));
+      });
+      expect(overflow).toEqual([]);
+      expect(await card.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+    }
+    for (const link of await section.getByRole('link').all()) {
+      const box = (await link.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await section.screenshot({ path: testInfo.outputPath(`clients-compact-public-${width}.png`) });
+
+    // Exercise narrow phones, two-column phones/tablets and the parent layout breakpoint.
+    if (width === 375) {
+      for (const viewport of [320, 480, 768, 780, 781, 1050, 1920]) {
+        await page.setViewportSize({ width: viewport, height: 1000 });
+        const layout = await grid.evaluate(element => ({
+          columns: getComputedStyle(element).gridTemplateColumns.split(' ').length,
+          widths: [...element.children].map(card => card.getBoundingClientRect().width),
+          overflow: element.scrollWidth > element.clientWidth + 1,
+        }));
+        expect(layout.overflow, `${viewport}px`).toBe(false);
+        expect(Math.min(...layout.widths), `${viewport}px`).toBeGreaterThanOrEqual(210);
+        if (viewport === 320) expect(layout.columns).toBe(1);
+        if (viewport === 480) expect(layout.columns).toBe(2);
+        if (viewport === 1920) expect(layout.columns).toBe(4);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${viewport}px`).toBe(true);
+      }
+    }
+  });
+}
+
+for (const width of [375, 1440]) {
   test(`clientes: cadastrar, editar, recarregar, publicar e excluir em ${width}px`, async ({ page, mock }, testInfo) => {
     await page.setViewportSize({ width, height: 1000 });
     await login(page);

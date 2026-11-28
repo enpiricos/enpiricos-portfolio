@@ -1,5 +1,6 @@
 import { ArrowUpRight, Code2 } from "lucide-react";
-import { formatProjectStack } from "../lib/projectTechnologies";
+import { parseProjectStack, technologyKey } from "../lib/projectTechnologies";
+import { TechnologyIcon } from "./TechnologyIcon";
 import "./ProjectCollection.css";
 
 export type PublicProject = {
@@ -14,12 +15,32 @@ export type PublicProject = {
   tone: "blue" | "black" | "white";
 };
 
-type ProjectCollectionProps = {
-  projects: PublicProject[];
-  layout: "list" | "grid";
+/** Fields shared with the public tools query and the knowledge picker. */
+export type ProjectKnowledge = {
+  id: string;
+  name?: string | null;
+  icon?: string | null;
+  icon_name?: string | null;
+  icon_url?: string | null;
 };
 
-export function ProjectCollection({ projects, layout }: ProjectCollectionProps) {
+export type ProjectCollectionProps = {
+  projects: PublicProject[];
+  layout: "list" | "grid";
+  knowledge?: readonly ProjectKnowledge[];
+};
+
+export function ProjectCollection({ projects, layout, knowledge = [] }: ProjectCollectionProps) {
+  const knowledgeByName = new Map<string, ProjectKnowledge>();
+  for (const item of knowledge) {
+    // Match the persisted label produced by ProjectTechnologyPicker, including
+    // records with only an icon/upload. First match preserves picker semantics.
+    const label = item.name?.trim() || item.icon_name?.trim() || item.icon?.trim()
+      || `Ícone personalizado (${item.id.slice(-6)})`;
+    const key = technologyKey(label);
+    if (!knowledgeByName.has(key)) knowledgeByName.set(key, item);
+  }
+
   return (
     <ul
       className={`project-list project-layout-${layout}`}
@@ -55,8 +76,13 @@ export function ProjectCollection({ projects, layout }: ProjectCollectionProps) 
               <ArrowUpRight size={26} aria-hidden="true" />
             </div>
             <p>{project.description}</p>
-            <span className="project-stack">
-              {formatProjectStack(project.stack)}
+            <span className="project-stack" role="group" aria-label="Tecnologias do projeto">
+              {parseProjectStack(project.stack).map((label) => {
+                const item = knowledgeByName.get(technologyKey(label));
+                return <TechnologyIcon key={technologyKey(label)}
+                  name={item?.icon_name?.trim() || item?.icon?.trim() || label}
+                  url={item?.icon_url || undefined} label={label} />;
+              })}
             </span>
           </a>
         </li>

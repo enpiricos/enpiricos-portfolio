@@ -1,4 +1,5 @@
 import { test as base, expect, type BrowserContext, type Page, type Route } from '@playwright/test';
+import { experienceDuration, type ExperiencePeriod } from '../../src/lib/experienceDuration';
 
 export const SUPABASE_URL = 'https://portfolio-test.supabase.co';
 export const MOCK_EMAIL = 'admin@example.test';
@@ -214,6 +215,10 @@ export class SupabaseMock {
       if (method === 'DELETE') { this.storage.delete(key); this.storageContentTypes.delete(key); return json({}); }
     }
 
+    if (url.pathname === '/rest/v1/rpc/get_experience_total_days' && method === 'POST') {
+      // Mimics the scalar aggregate, never a public query of hidden rows.
+      return json(experienceDuration(this.tables.experiences.map(row => ({ ...row, is_published: true })) as ExperiencePeriod[]).totalDays);
+    }
     const table = url.pathname.match(/^\/rest\/v1\/([^/]+)$/)?.[1] as Table | undefined;
     if (table && Object.hasOwn(this.tables, table)) {
       const failure = this.failures.findIndex(f => f.table === table && f.method === method);
