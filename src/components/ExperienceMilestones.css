@@ -3,44 +3,113 @@
   margin-top: 32px;
   max-width: 100%;
   min-width: 0;
-  padding: 8px 0 18px;
 }
 .experience-milestones {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-  list-style: none;
-  margin: 0;
+  grid-template-columns: repeat(var(--milestone-count), minmax(0, 1fr));
   min-width: 0;
-  padding: 0;
-  row-gap: 24px;
-}
-.experience-milestone {
-  box-sizing: border-box;
-  min-width: 0;
-  padding: 34px 16px 20px;
   position: relative;
 }
-/* Adjacent steps join across each row; every wrapped row gets its own line. */
-.experience-milestone::before {
+.experience-milestones::before {
   background: #cbdaf5;
   content: "";
   height: 2px;
-  left: 0;
+  inset-inline: calc(50% / var(--milestone-count));
   position: absolute;
-  right: 0;
-  top: 11px;
+  top: 9px;
 }
-.experience-milestone::after {
-  background: #0055f0;
-  border: 4px solid #edf3ff;
+.experience-milestone {
+  align-items: center;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  box-sizing: border-box;
+  color: #344258;
+  container: experience-step / inline-size;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  min-height: 44px;
+  min-width: 0;
+  padding: 4px 0 8px;
+  position: relative;
+  width: 100%;
+}
+.experience-milestone-dot {
+  background: #7799d5;
+  border: 2px solid #fff;
   border-radius: 50%;
   box-sizing: border-box;
-  content: "";
-  height: 20px;
-  left: 16px;
-  position: absolute;
-  top: 2px;
-  width: 20px;
+  flex: none;
+  height: 12px;
+  max-width: 100%;
+  width: 12px;
+}
+/* Fixed-size digits remain readable with 20 points in a 276px mobile rail. */
+.experience-milestone-number {
+  font: 600 12px/18px Arial, sans-serif;
+  white-space: nowrap;
+}
+.experience-milestone-label {
+  display: none;
+  flex-direction: column;
+  font: 500 14px/1.7 "DM Mono", monospace;
+  white-space: nowrap;
+}
+.experience-milestone[aria-selected="true"] {
+  color: #0049c9;
+}
+.experience-milestone[aria-selected="true"] .experience-milestone-dot {
+  background: #0055f0;
+  border-color: #cbdaf5;
+}
+.experience-milestone:focus-visible,
+.experience-milestone-picker select:focus-visible,
+.experience-milestone-detail:focus-visible {
+  outline: 2px solid #0055f0;
+  outline-offset: -2px;
+}
+.experience-milestone-picker {
+  margin-top: 16px;
+}
+.experience-milestone-picker label {
+  color: #344258;
+  display: block;
+  font-size: 14px;
+  line-height: 1.7;
+  margin-bottom: 6px;
+}
+.experience-milestone-picker select {
+  appearance: auto;
+  background: #fff;
+  border: 1px solid #b7c5df;
+  border-radius: 6px;
+  box-sizing: border-box;
+  color: #344258;
+  font: 400 14px/1.5 "DM Sans", sans-serif;
+  max-width: 100%;
+  min-height: 44px;
+  min-width: 0;
+  padding: 10px 12px;
+  width: 100%;
+}
+.experience-milestone-detail {
+  background: #f5f8ff;
+  border: 1px solid #dce2ed;
+  border-radius: 8px;
+  margin-top: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 20px;
+}
+.experience-milestone-position {
+  color: #526075;
+  font-size: 14px;
+  line-height: 1.7;
+  margin: 0 0 6px;
 }
 .experience-milestone-period {
   color: #344258;
@@ -56,8 +125,12 @@
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
-@media (max-width: 780px) {
-  .experience-milestones {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-  }
+/* Full-size years replace numbers when each point has room for two date lines. */
+@container experience-step (min-width: 72px) {
+  .experience-milestone-label { display: flex; }
+  .experience-milestone-number { display: none; }
+}
+/* Dense rails keep every point; the native selector supplies full labels. */
+@container experience-step (width < 16px) {
+  .experience-milestone-number { display: none; }
 }

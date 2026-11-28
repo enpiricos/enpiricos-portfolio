@@ -50,91 +50,104 @@ test('normalização mantém somente anos válidos, deduplica e não retém camp
 });
 
 for (const width of [375, 1440]) {
-  test(`todas ocultas mostram anos em linhas responsivas sem detalhes privados em ${width}px`, async ({ page, mock }, testInfo) => {
+  test(`todas ocultas mostram trilho único e detalhe selecionado sem dados privados em ${width}px`, async ({ page, mock }, testInfo) => {
     await page.setViewportSize({ width, height: 950 });
     mock.tables.experiences = [privateExperience, { ...privateExperience, id: 'current', start_date: '2022-06-07', end_date: null }];
     await publicReady(page);
     const section = page.locator('#experiencias');
-    const region = section.getByRole('group', { name: 'Períodos da trajetória profissional' });
-    await expect(region).toBeVisible();
-    await expect(region.locator('.experience-milestone-period')).toHaveText(['2020 — 2021', '2022 — Atual']);
-    await expect(region.locator('.experience-milestone-summary')).toHaveText([privateExperience.description, privateExperience.description]);
+    const group = section.getByRole('group', { name: 'Períodos da trajetória profissional' });
+    const tabs = group.getByRole('tab');
+    const panel = group.getByRole('tabpanel');
+    const picker = group.getByRole('combobox', { name: 'Selecionar período' });
+    await expect(tabs).toHaveCount(2);
+    await expect(tabs.nth(0)).toHaveAccessibleName('Marco 1 de 2: 2020 — 2021');
+    await expect(tabs.nth(1)).toHaveAccessibleName('Marco 2 de 2: 2022 — Atual');
+    await expect(group.getByRole('tablist', { name: 'Períodos de experiência' })).toHaveAttribute('aria-orientation', 'horizontal');
+    await expect(panel.locator('.experience-milestone-period')).toHaveText('2020 — 2021');
+    await expect(panel.locator('.experience-milestone-summary')).toHaveText(privateExperience.description);
+    await tabs.nth(1).click();
+    await expect(panel).toHaveAccessibleName('Marco 2 de 2: 2022 — Atual');
+    await expect(panel.locator('.experience-milestone-period')).toHaveText('2022 — Atual');
+    await expect(picker).toHaveValue('1');
+    await picker.selectOption('0');
+    await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+    await expect(panel.locator('.experience-milestone-period')).toHaveText('2020 — 2021');
+    await expect(tabs.locator('.experience-milestone-label > span')).toHaveText(['2020', '2021', '2022', 'Atual']);
+    for (const label of await tabs.locator('.experience-milestone-label').all()) {
+      await expect(label).toBeVisible();
+      await expect(label).toHaveCSS('font-size', '14px');
+    }
     await expect(section.locator('.experience-highlight')).toBeVisible();
     await expect(section.locator('.experience-entry, details, .experience-description')).toHaveCount(0);
     await expect(section).not.toContainText('confidencial');
     expect(await section.locator('time').evaluateAll(items => items.every(item => /^\d{4}$/.test(item.getAttribute('datetime') ?? '')))).toBe(true);
     expect(await section.innerHTML()).not.toMatch(/2020-02-03|2021-04-05|2022-06-07/);
-    await expect(region.getByRole('button')).toHaveCount(0);
-    await expect(region).not.toHaveAttribute('tabindex');
-    await expect(region.getByRole('list', { name: 'Períodos de experiência' })).toBeVisible();
-    const boxes = await region.getByRole('listitem').evaluateAll(items => items.map(item => ({ x: item.getBoundingClientRect().x, y: item.getBoundingClientRect().y })));
-    if (width === 375) {
-      expect(boxes[1].x).toBe(boxes[0].x);
-      expect(boxes[1].y).toBeGreaterThan(boxes[0].y);
-    } else {
-      expect(boxes[1].x).toBeGreaterThan(boxes[0].x);
-      expect(boxes[1].y).toBe(boxes[0].y);
-    }
-    expect(await region.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await section.screenshot({ path: testInfo.outputPath(`milestones-${width}.png`), animations: 'disabled' });
+    const boxes = await tabs.evaluateAll(items => items.map(item => ({ x: item.getBoundingClientRect().x, y: item.getBoundingClientRect().y })));
+    expect(boxes[1].x).toBeGreaterThan(boxes[0].x);
+    expect(boxes[1].y).toBe(boxes[0].y);
+    expect(await group.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth)).toBe(true);
+    await section.screenshot({ path: testInfo.outputPath(`milestones-single-row-${width}.png`), animations: 'disabled' });
   });
 }
 
 for (const count of [11, 20]) {
   for (const width of [320, 375, 768, 1440, 1920]) {
-    test(`${count} marcos completos quebram em linhas sem rolagem horizontal em ${width}px`, async ({ page, mock }, testInfo) => {
+    test(`${count} marcos em trilho único sem cortes, com clique, teclado e select em ${width}px`, async ({ page, mock }, testInfo) => {
       await page.setViewportSize({ width, height: 950 });
       mock.tables.experiences = [privateExperience];
       const periods = Array.from({ length: count }, (_, i) => ({
         start_year: 1980 + i, end_year: 1981 + i, is_current: false,
-        summary: `Resumo de teste ${i + 1}: <b>literal</b>\n${'PalavraSemEspacos'.repeat(20)} ${'😀'.repeat(230)}`,
+        summary: `Resumo de teste ${i + 1}: <b>literal</b>\n${'😀'.repeat(40)}${'PalavraSemEspacos'.repeat(20)}`,
       }));
       await page.route(periodsRpc, route => route.fulfill({ json: [...periods].reverse() }));
       await publicReady(page);
       const section = page.locator('#experiencias');
       const group = section.getByRole('group', { name: 'Períodos da trajetória profissional' });
-      const list = group.getByRole('list', { name: 'Períodos de experiência' });
-      const items = list.getByRole('listitem');
-      await expect(items).toHaveCount(count);
-      await expect(group).not.toHaveAttribute('tabindex');
-      await expect(list).toHaveCSS('display', 'grid');
-      await expect(items.locator('.experience-milestone-period')).toHaveText(periods.map(p => `${p.start_year} — ${p.end_year}`));
-      await expect(items.locator('.experience-milestone-summary')).toHaveText(periods.map(p => Array.from(p.summary).slice(0, 220).join('')));
-      await expect(list.locator('b, script, details, button')).toHaveCount(0);
-      await expect(section.locator('.experience-entry')).toHaveCount(0);
+      const rail = group.getByRole('tablist', { name: 'Períodos de experiência' });
+      const tabs = rail.getByRole('tab');
+      const panel = group.getByRole('tabpanel');
+      const picker = group.getByRole('combobox', { name: 'Selecionar período' });
+      const names = periods.map((p, i) => `Marco ${i + 1} de ${count}: ${p.start_year} — ${p.end_year}`);
+      const summaries = periods.map(p => Array.from(p.summary).slice(0, 220).join(''));
+      await expect(tabs).toHaveCount(count);
+      await expect(tabs.locator('.experience-milestone-number')).toHaveText(periods.map((_, i) => String(i + 1)));
+      await expect(picker.locator('option')).toHaveText(names);
+      await expect(panel).toHaveCount(1);
+      await expect(section.locator('.experience-entry, b, script, details')).toHaveCount(0);
       await expect(section.locator('.experience-highlight')).toBeVisible();
-      expect(await section.innerHTML()).not.toMatch(/Empresa confidencial|Cargo confidencial|2020-02-03|2021-04-05/);
-      for (const item of await items.all()) await expect(item).toBeVisible();
+      await rail.scrollIntoViewIfNeeded();
 
-      const layout = await list.evaluate(el => {
+      // Every point stays on the same rail, with legible numbers and no clipping.
+      const layout = await rail.evaluate(el => {
         const bounds = el.getBoundingClientRect();
         const content = el.closest('.experience-content')!.getBoundingClientRect();
-        const steps = Array.from(el.children, step => {
-          const box = step.getBoundingClientRect();
-          const line = getComputedStyle(step, '::before');
-          const marker = getComputedStyle(step, '::after');
-          return {
-            x: box.x, y: box.y, right: box.right, bottom: box.bottom, width: box.width,
-            fits: step.scrollWidth <= step.clientWidth && step.scrollHeight <= step.clientHeight,
-            textFits: Array.from(step.children).every(text => {
-              const rect = text.getBoundingClientRect();
-              const range = document.createRange();
-              range.selectNodeContents(text);
-              const style = getComputedStyle(text);
-              return text.scrollWidth <= text.clientWidth && text.scrollHeight <= text.clientHeight
-                && style.overflowX === 'visible' && style.overflowY === 'visible'
-                && style.textOverflow !== 'ellipsis' && style.webkitLineClamp === 'none'
-                && Array.from(range.getClientRects()).every(r => r.left >= rect.left - 1 && r.right <= rect.right + 1 && r.top >= rect.top - 1 && r.bottom <= rect.bottom + 1);
-            }),
-            line: { content: line.content, left: line.left, right: line.right, height: line.height, y: box.y + parseFloat(line.top) },
-            marker: { content: marker.content, width: marker.width, height: marker.height, y: box.y + parseFloat(marker.top) + parseFloat(marker.height) / 2 },
-          };
-        });
+        const line = getComputedStyle(el, '::before');
         return {
-          bounds: { left: bounds.left, right: bounds.right, bottom: bounds.bottom },
-          content: { left: content.left, right: content.right },
-          steps,
+          left: bounds.left, right: bounds.right, bottom: bounds.bottom, contentLeft: content.left, contentRight: content.right,
+          line: { content: line.content, height: line.height, y: bounds.y + parseFloat(line.top) + 1,
+            left: bounds.x + parseFloat(line.left), right: bounds.right - parseFloat(line.right) },
+          points: Array.from(el.children, tab => {
+            const box = tab.getBoundingClientRect();
+            const dot = tab.querySelector('.experience-milestone-dot')!.getBoundingClientRect();
+            const number = tab.querySelector('.experience-milestone-number')!;
+            const label = tab.querySelector('.experience-milestone-label')!;
+            const labelStyle = getComputedStyle(label);
+            const labelShown = labelStyle.display !== 'none';
+            const numberShown = getComputedStyle(number).display !== 'none';
+            const range = document.createRange();
+            range.selectNodeContents(labelShown ? label : number);
+            const text = range.getBoundingClientRect();
+            return {
+              x: box.x, y: box.y, right: box.right, bottom: box.bottom, width: box.width,
+              dot: { x: dot.x, right: dot.right, centerX: dot.x + dot.width / 2, centerY: dot.y + dot.height / 2 },
+              textFits: (!labelShown && !numberShown) || (text.left >= box.left - 0.5 && text.right <= box.right + 0.5),
+              visibleFont: parseFloat(getComputedStyle(labelShown ? label : number).fontSize),
+              numberShown,
+              labelShown, labelFits: label.scrollWidth <= label.clientWidth,
+              fits: tab.scrollWidth <= tab.clientWidth && tab.scrollHeight <= tab.clientHeight,
+            };
+          }),
           unclipped: [el, el.parentElement!, ...el.children].every(node => {
             const style = getComputedStyle(node);
             return style.overflowX === 'visible' && style.overflowY === 'visible'
@@ -143,36 +156,124 @@ for (const count of [11, 20]) {
         };
       });
       expect(layout.unclipped).toBe(true);
-      expect(layout.bounds.left).toBeGreaterThanOrEqual(layout.content.left);
-      expect(layout.bounds.right).toBeLessThanOrEqual(layout.content.right + 1);
-      const rows = [...new Set(layout.steps.map(step => step.y))];
-      expect(rows.length).toBeGreaterThan(1);
-      const columns = layout.steps.filter(step => step.y === rows[0]).length;
-      if (width <= 375) expect(columns).toBe(1);
-      else if (width === 768) expect(columns).toBe(2);
-      else {
-        expect(columns).toBeGreaterThanOrEqual(4);
-        expect(columns).toBeLessThanOrEqual(5);
+      expect(layout.left).toBeGreaterThanOrEqual(layout.contentLeft);
+      expect(layout.right).toBeLessThanOrEqual(layout.contentRight + 1);
+      expect(new Set(layout.points.map(point => point.y)).size).toBe(1);
+      expect(layout.line).toMatchObject({ content: '""', height: '2px' });
+      expect(layout.line.left).toBeCloseTo(layout.points[0].dot.centerX, 1);
+      expect(layout.line.right).toBeCloseTo(layout.points[count - 1].dot.centerX, 1);
+      for (let i = 0; i < count; i++) {
+        const point = layout.points[i];
+        expect(point.fits && point.textFits).toBe(true);
+        expect(point.visibleFont).toBe(point.labelShown ? 14 : 12);
+        expect(point.x).toBeGreaterThanOrEqual(layout.left - 1);
+        expect(point.right).toBeLessThanOrEqual(layout.right + 1);
+        expect(point.dot.x).toBeGreaterThanOrEqual(point.x - 1);
+        expect(point.dot.right).toBeLessThanOrEqual(point.right + 1);
+        expect(point.dot.centerY).toBeCloseTo(layout.line.y, 1);
+        expect(point.labelShown).toBe(point.width >= 72);
+        expect(point.numberShown).toBe(!point.labelShown && point.width >= 16);
+        if (point.labelShown) expect(point.labelFits).toBe(true);
+        if (i > 0) expect(point.x).toBeCloseTo(layout.points[i - 1].right, 1);
+        await expect(tabs.nth(i)).toBeVisible();
+        await expect(tabs.nth(i)).toBeInViewport();
+        await expect(tabs.nth(i)).toHaveAccessibleName(names[i]);
+        await tabs.nth(i).click();
+        await expect(panel.locator('.experience-milestone-period')).toHaveText(`${periods[i].start_year} — ${periods[i].end_year}`);
+        await expect(panel.locator('.experience-milestone-summary')).toHaveText(summaries[i]);
+        await expect(picker).toHaveValue(String(i));
       }
-      for (const step of layout.steps) {
-        expect(step.fits && step.textFits).toBe(true);
-        expect(step.width).toBeGreaterThanOrEqual(200);
-        expect(step.x).toBeGreaterThanOrEqual(layout.bounds.left - 1);
-        expect(step.right).toBeLessThanOrEqual(layout.bounds.right + 1);
-        expect(step.bottom).toBeLessThanOrEqual(layout.bounds.bottom + 1);
-        expect(step.line).toMatchObject({ content: '""', left: '0px', right: '0px', height: '2px' });
-        expect(step.marker).toMatchObject({ content: '""', width: '20px', height: '20px' });
-        expect(step.marker.y).toBeCloseTo(step.line.y + 1, 1);
+      expect((await picker.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect((await picker.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+      await tabs.last().focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(tabs.first()).toBeFocused();
+      await page.keyboard.press('ArrowLeft');
+      await expect(tabs.last()).toBeFocused();
+      await page.keyboard.press('Home');
+      for (let i = 0; i < count; i++) {
+        if (i > 0) await page.keyboard.press('ArrowRight');
+        await expect(tabs.nth(i)).toBeFocused();
+        await expect(tabs.nth(i)).toHaveAttribute('aria-selected', 'true');
+        await expect(panel).toHaveAccessibleName(names[i]);
+        await expect(panel.locator('.experience-milestone-summary')).toHaveText(summaries[i]);
+        await expect(picker).toHaveValue(String(i));
+        await expect(rail.locator('[tabindex="0"]')).toHaveCount(1);
+        await expect(panel).toHaveAttribute('aria-labelledby', (await tabs.nth(i).getAttribute('id'))!);
       }
-      for (const y of rows) {
-        const row = layout.steps.filter(step => step.y === y);
-        for (let i = 1; i < row.length; i++) expect(row[i].x).toBeCloseTo(row[i - 1].right, 1);
+      await page.keyboard.press('Home');
+      await expect(tabs.first()).toBeFocused();
+      await page.keyboard.press('End');
+      await expect(tabs.last()).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(picker).toBeFocused();
+      for (let i = 0; i < count; i++) {
+        await picker.selectOption(String(i));
+        await expect(tabs.nth(i)).toHaveAttribute('aria-selected', 'true');
+        await expect(panel.locator('.experience-milestone-summary')).toHaveText(summaries[i]);
       }
+      await picker.focus();
+      await page.keyboard.press('ArrowUp');
+      await expect(picker).toHaveValue(String(count - 2));
+      await expect(panel).toHaveAccessibleName(names[count - 2]);
+      await picker.selectOption(String(count - 1));
+      expect(await panel.locator('p').evaluateAll(nodes => nodes.every(node => {
+        const style = getComputedStyle(node);
+        return node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight
+          && style.overflowX === 'visible' && style.overflowY === 'visible' && style.webkitLineClamp === 'none';
+      }))).toBe(true);
+      expect(await panel.evaluate(el => el.getBoundingClientRect().top >= el.parentElement!.querySelector('[role="tablist"]')!.getBoundingClientRect().bottom)).toBe(true);
+      expect(await group.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+      expect(await section.innerHTML()).not.toMatch(/Empresa confidencial|Cargo confidencial|2020-02-03|2021-04-05/);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth)).toBe(true);
-      await section.screenshot({ path: testInfo.outputPath(`milestones-wrap-${count}-${width}.png`), animations: 'disabled' });
+      await section.screenshot({ path: testInfo.outputPath(`milestones-single-row-${count}-${width}.png`), animations: 'disabled' });
     });
   }
 }
+
+test('trilho denso mantém todos os 40 períodos no select sem sobrepor números', async ({ page, mock }) => {
+  await page.setViewportSize({ width: 320, height: 950 });
+  mock.tables.experiences = [privateExperience];
+  await page.route(periodsRpc, route => route.fulfill({ json: Array.from({ length: 40 }, (_, i) => ({
+    start_year: 1950 + i, end_year: 1950 + i, is_current: false, summary: `Resumo de teste ${i + 1}.`,
+  })) }));
+  await publicReady(page);
+  const section = page.locator('#experiencias');
+  const tabs = section.getByRole('tab');
+  const picker = section.getByRole('combobox', { name: 'Selecionar período' });
+  await expect(tabs).toHaveCount(40);
+  await expect(picker.locator('option')).toHaveCount(40);
+  for (const tab of await tabs.all()) {
+    await expect(tab).toBeVisible();
+    await expect(tab.locator('.experience-milestone-number')).toBeHidden();
+  }
+  await picker.selectOption('39');
+  await expect(section.getByRole('tabpanel')).toHaveAccessibleName('Marco 40 de 40: 1989');
+  await expect(section.locator('.experience-milestone-summary')).toHaveText('Resumo de teste 40.');
+  expect(await section.locator('.experience-milestones, .experience-milestone').evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth))).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('marco único mantém anos, resumo e controles estáveis sem dados privados', async ({ page, mock }) => {
+  mock.tables.experiences = [privateExperience];
+  await publicReady(page);
+  const section = page.locator('#experiencias');
+  const tab = section.getByRole('tab');
+  const panel = section.getByRole('tabpanel');
+  await expect(tab).toHaveCount(1);
+  await expect(panel.locator('.experience-milestone-summary')).toHaveText(privateExperience.description);
+  await tab.focus();
+  for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', 'Space']) {
+    await page.keyboard.press(key);
+    await expect(tab).toBeFocused();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect(panel.locator('.experience-milestone-period')).toHaveText('2020 — 2021');
+  }
+  const picker = section.getByRole('combobox', { name: 'Selecionar período' });
+  await expect(picker.locator('option')).toHaveCount(1);
+  await expect(picker).toHaveValue('0');
+  await expect(section.locator('time')).toHaveText(['2020', '2021']);
+});
 
 for (const width of [320, 375, 768, 1440, 1920]) {
   test(`publicadas preservam timeline vertical com títulos longos, resumo, teclado e total em ${width}px`, async ({ page, mock }) => {
@@ -270,7 +371,10 @@ test('resposta mista de marcos é sanitizada e duplicatas não aparecem no DOM',
     { ...period, start_year: currentYear + 1 }, null, [period],
   ] }));
   await publicReady(page);
-  await expect(page.locator('.experience-milestone')).toHaveText('2020 — 2021');
+  await expect(page.locator('.experience-milestone')).toHaveCount(1);
+  await expect(page.getByRole('tab')).toHaveAccessibleName('Marco 1 de 1: 2020 — 2021');
+  await expect(page.locator('.experience-milestone-period')).toHaveText('2020 — 2021');
+  await expect(page.locator('.experience-milestone-summary')).toHaveCount(0);
   expect(await page.locator('#experiencias').innerHTML()).not.toMatch(/confidencial|2020-02-03/);
 });
 

@@ -103,7 +103,10 @@ test("todos os editores têm ícones junto aos rótulos, com LinkedIn e WhatsApp
     await page.getByRole("button", { name: tab, exact: true }).click();
     await page.getByRole("button", { name: open, exact: true }).click();
     const dialog = page.getByRole("dialog");
-    const labels = await dialog.locator(".form-field .field-heading").evaluateAll(headings => headings.map(heading => {
+    await expect(dialog).toBeVisible();
+    const headings = dialog.locator(".form-field .field-heading");
+    await expect(headings.nth(1)).toBeVisible();
+    const labels = await headings.evaluateAll(headings => headings.map(heading => {
       const icon = heading.querySelector("svg")?.getBoundingClientRect();
       const box = heading.getBoundingClientRect();
       return { name: heading.textContent, width: icon?.width ?? 0, height: icon?.height ?? 0, inside: icon ? icon.top >= box.top && icon.bottom <= box.bottom + 1 : false };

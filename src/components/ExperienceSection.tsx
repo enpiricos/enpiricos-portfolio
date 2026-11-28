@@ -1,7 +1,8 @@
+import { useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { BriefcaseBusiness, Clock3 } from "lucide-react";
 import { experienceDuration, experienceInterval, formatExperienceDate, formatExperienceDuration, utcToday } from "../lib/experienceDuration";
 import "./ExperienceManager.css";
-import { resolveExperienceMilestones } from "../lib/experienceMilestones";
+import { resolveExperienceMilestones, type ExperienceMilestone } from "../lib/experienceMilestones";
 import "./ExperienceMilestones.css";
 
 export type Experience = {
@@ -14,6 +15,69 @@ export type Experience = {
   is_published: boolean;
   created_at?: string;
 };
+
+function ExperienceMilestones({ periods }: { periods: ExperienceMilestone[] }) {
+  const id = useId();
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const keys = periods.map(period => JSON.stringify([period.start_year, period.end_year, period.is_current, period.summary]));
+  const labels = periods.map(period => `${period.start_year}${period.is_current ? " — Atual" : period.end_year !== period.start_year ? ` — ${period.end_year}` : ""}`);
+  const selectedIndex = Math.max(0, keys.indexOf(selectedKey ?? ""));
+  const selected = periods[selectedIndex];
+  if (!selected) return null;
+
+  function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let next: number;
+    switch (event.key) {
+      case "ArrowRight": next = (index + 1) % periods.length; break;
+      case "ArrowLeft": next = (index + periods.length - 1) % periods.length; break;
+      case "Home": next = 0; break;
+      case "End": next = periods.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    setSelectedKey(keys[next]);
+    tabs.current[next]?.focus();
+  }
+
+  return <div className="experience-milestones-wrap" role="group" aria-label="Períodos da trajetória profissional">
+    <div className="experience-milestones" role="tablist" aria-label="Períodos de experiência" aria-orientation="horizontal"
+      style={{ "--milestone-count": periods.length } as CSSProperties}>
+      {labels.map((label, index) => {
+        return <button className="experience-milestone" key={keys[index]} type="button" role="tab"
+          id={`${id}-period-${index}`} aria-label={`Marco ${index + 1} de ${periods.length}: ${label}`}
+          aria-selected={index === selectedIndex} aria-controls={`${id}-detail`} tabIndex={index === selectedIndex ? 0 : -1}
+          ref={element => { tabs.current[index] = element; }}
+          onClick={() => setSelectedKey(keys[index])} onKeyDown={event => navigate(event, index)}>
+          <span className="experience-milestone-dot" aria-hidden="true" />
+          <span className="experience-milestone-number" aria-hidden="true">{index + 1}</span>
+          <span className="experience-milestone-label" aria-hidden="true">
+            <span>{periods[index].start_year}</span>
+            {periods[index].is_current ? <span>Atual</span>
+              : periods[index].end_year !== periods[index].start_year ? <span>{periods[index].end_year}</span> : null}
+          </span>
+        </button>;
+      })}
+    </div>
+    <div className="experience-milestone-picker">
+      <label htmlFor={`${id}-select`}>Selecionar período</label>
+      <select id={`${id}-select`} value={selectedIndex} aria-controls={`${id}-detail`}
+        onChange={event => setSelectedKey(keys[Number(event.target.value)])}>
+        {labels.map((label, index) => <option key={keys[index]} value={index}>Marco {index + 1} de {periods.length}: {label}</option>)}
+      </select>
+    </div>
+    <div className="experience-milestone-detail" id={`${id}-detail`} role="tabpanel"
+      aria-labelledby={`${id}-period-${selectedIndex}`} tabIndex={0}>
+      <p className="experience-milestone-position">Marco {selectedIndex + 1} de {periods.length}</p>
+      <p className="experience-milestone-period">
+        <time dateTime={String(selected.start_year).padStart(4, "0")}>{selected.start_year}</time>
+        {selected.is_current ? <> — <span className="experience-current">Atual</span></> : selected.end_year !== selected.start_year
+          ? <> — <time dateTime={String(selected.end_year).padStart(4, "0")}>{selected.end_year}</time></> : null}
+      </p>
+      {selected.summary && <p className="experience-milestone-summary">{selected.summary}</p>}
+    </div>
+  </div>;
+}
 
 function ExperienceDescription({ description }: { description: string }) {
   const text = description.trim();
@@ -53,17 +117,7 @@ export function ExperienceSection({ experiences, totalDays, milestones, id = "ex
             <small>Datas inicial e final incluídas; anos e meses aproximados.</small>
           </div>
         </div>}
-        {periods.length > 0 && <div className="experience-milestones-wrap" role="group" aria-label="Períodos da trajetória profissional">
-          <ol className="experience-milestones" aria-label="Períodos de experiência">
-            {periods.map(period => <li className="experience-milestone" key={JSON.stringify([period.start_year, period.end_year, period.is_current, period.summary])}>
-              <p className="experience-milestone-period">
-                <time dateTime={String(period.start_year).padStart(4, "0")}>{period.start_year}</time>
-                {period.is_current ? <> — <span className="experience-current">Atual</span></> : period.end_year !== period.start_year ? <> — <time dateTime={String(period.end_year).padStart(4, "0")}>{period.end_year}</time></> : null}
-              </p>
-              {period.summary && <p className="experience-milestone-summary">{period.summary}</p>}
-            </li>)}
-          </ol>
-        </div>}
+        {periods.length > 0 && <ExperienceMilestones periods={periods} />}
         {published.length > 0 && <ol className="experience-timeline" aria-label="Experiências profissionais">
           {published.map(item => (
             <li key={item.id} className="experience-entry">

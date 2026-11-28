@@ -43,6 +43,82 @@ test.beforeEach(async ({ context, baseURL }) => {
   await context.routeWebSocket(url => url.hostname === local.hostname && url.port === local.port, ws => ws.close());
 });
 
+for (const width of [375, 768, 1440, 1920]) {
+  test(`faixa ocupa toda a seção, título central e degradês sem bloquear interação em ${width}px`, async ({ page, mock }, testInfo) => {
+    await page.setViewportSize({ width, height: 1000 });
+    mock.tables.clients.push(client({ allow_click: true }));
+    await ready(page);
+    const layout = await page.locator('#clientes').evaluate(section => {
+      const box = section.getBoundingClientRect();
+      const style = getComputedStyle(section);
+      const viewport = section.querySelector('.clients-carousel-viewport')!;
+      const band = viewport.getBoundingClientRect();
+      const heading = section.querySelector('h2')!.getBoundingClientRect();
+      const contentLeft = box.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+      const contentRight = box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
+      return { left: band.left, right: band.right, contentLeft, contentRight,
+        headingCenter: heading.left + heading.width / 2,
+        gradients: ['::before', '::after'].map(pseudo => {
+          const gradient = getComputedStyle(viewport, pseudo);
+          return { content: gradient.content, display: gradient.display, width: parseFloat(gradient.width),
+            pointerEvents: gradient.pointerEvents, background: gradient.backgroundImage };
+        }) };
+    });
+    expect(Math.abs(layout.left - layout.contentLeft)).toBeLessThan(1);
+    expect(Math.abs(layout.right - layout.contentRight)).toBeLessThan(1);
+    expect(Math.abs(layout.headingCenter - (layout.contentLeft + layout.contentRight) / 2)).toBeLessThan(1);
+    for (const gradient of layout.gradients) {
+      expect(gradient.content).not.toBe('none');
+      expect(gradient.display).not.toBe('none');
+      expect(gradient.width).toBeGreaterThanOrEqual(48);
+      expect(gradient.pointerEvents).toBe('none');
+      expect(gradient.background).toContain('linear-gradient');
+    }
+    const button = page.locator('#clientes').getByRole('button', { name: 'Pausar animação dos clientes', exact: true });
+    await expect(button).toHaveAttribute('title', 'Pausar animação dos clientes');
+    await expect(button).toHaveText('');
+    const buttonBox = (await button.boundingBox())!;
+    expect(buttonBox.width).toBeGreaterThanOrEqual(44);
+    expect(buttonBox.width).toBeLessThanOrEqual(48);
+    expect(buttonBox.height).toBeGreaterThanOrEqual(44);
+    await expect(page.locator('#clientes > .section-kicker')).toHaveCSS('text-align', 'center');
+    await expect(page.locator('#clientes h2')).toHaveCSS('text-align', 'center');
+    await expect(page.locator('#clientes .clients-cycle')).toHaveCount(2);
+    await expect(original(page)).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    if (width === 375 || width === 1920) {
+      await page.locator('#clientes img').evaluateAll(images => Promise.all(images.map(image => (image as HTMLImageElement).decode())));
+      await page.locator('#clientes').screenshot({ path: testInfo.outputPath(`clients-full-width-${width}.png`) });
+    }
+  });
+}
+
+test('logo de cópia sob o degradê lateral continua clicável e fora do Tab', async ({ page, mock, context }) => {
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  mock.tables.clients.push(client({ allow_click: true }));
+  await context.route('https://example.test/**', route => route.fulfill({ contentType: 'text/html', body: '<p>Destino simulado</p>' }));
+  await ready(page);
+  await seek(page, 0);
+  await track(page).evaluate(element => {
+    const viewport = element.parentElement!.getBoundingClientRect();
+    const copy = element.querySelector('.clients-cycle .clients-duplicate a')!.getBoundingClientRect();
+    const animation = element.getAnimations()[0];
+    const distance = parseFloat((element as HTMLElement).style.getPropertyValue('--clients-cycle-width'));
+    animation.currentTime = Number(animation.effect!.getTiming().duration) * (copy.left - viewport.left - 8) / distance;
+  });
+  const copy = page.locator('#clientes .clients-cycle').first().locator('.clients-duplicate a').first();
+  await expect(copy).toHaveAttribute('tabindex', '-1');
+  const frame = (await page.locator('#clientes .clients-carousel-viewport').boundingBox())!;
+  const box = (await copy.boundingBox())!;
+  expect(box.x - frame.x).toBeGreaterThanOrEqual(7);
+  expect(box.x - frame.x).toBeLessThanOrEqual(9);
+  const popupPromise = page.waitForEvent('popup');
+  await copy.click({ position: { x: 12, y: box.height / 2 } });
+  const popup = await popupPromise;
+  await expect.poll(() => popup.url()).toBe('https://example.test/client');
+  await popup.close();
+});
+
 for (const width of [375, 1920]) {
   test(`logos proporcionais, preto e branco, descrição acessível e permissão explícita em ${width}px`, async ({ page, mock }, testInfo) => {
     await page.setViewportSize({ width, height: 1000 });
@@ -231,6 +307,9 @@ test('movimento reduzido exibe todos os clientes estáticos sem cortes e sem có
   mock.tables.clients.push(...Array.from({ length: 17 }, (_, index) => client({ id: `reduced-${index}`, name: `Cliente ${index}`, allow_click: index % 2 === 0 })));
   await publicReady(page);
   await expect(track(page)).toHaveCSS('animation-name', 'none');
+  for (const pseudo of ['::before', '::after']) {
+    expect(await page.locator('#clientes .clients-carousel-viewport').evaluate((element, selector) => getComputedStyle(element, selector).display, pseudo)).toBe('none');
+  }
   await expect(page.locator('#clientes').getByRole('button')).toHaveCount(0);
   await expect(page.locator('#clientes').getByRole('link')).toHaveCount(9);
   const viewport = (await page.locator('#clientes .clients-carousel-viewport').boundingBox())!;

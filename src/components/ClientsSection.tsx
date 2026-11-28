@@ -60,6 +60,7 @@ export function ClientsSection({ clients, id = "clientes" }: { clients: Client[]
 
   if (!visible.length) return null;
   const distance = loop.width * loop.repetitions;
+  const motionLabel = paused ? "Mover clientes" : "Pausar animação dos clientes";
   const style = {
     "--clients-cycle-width": `${distance}px`,
     "--clients-duration": `${Math.max(16, distance / 36)}s`,
@@ -96,13 +97,12 @@ export function ClientsSection({ clients, id = "clientes" }: { clients: Client[]
         <div className="clients-carousel" data-paused={paused}>
           <div className="clients-carousel-toolbar">
             <button className="clients-motion-control" type="button" aria-pressed={paused}
-              aria-controls={`${id}-track`} onClick={event => {
+              aria-label={motionLabel} title={motionLabel} aria-controls={`${id}-track`} onClick={event => {
                 setPaused(value => !value);
                 // Touch has no pointer departure to release focus-within.
                 if (event.detail > 0 && !matchMedia("(hover: hover)").matches) event.currentTarget.blur();
               }}>
-              {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
-              {paused ? "Mover clientes" : "Pausar animação dos clientes"}
+              {paused ? <Play size={18} aria-hidden="true" /> : <Pause size={18} aria-hidden="true" />}
             </button>
           </div>
           <div className="clients-carousel-viewport" ref={viewport}>
