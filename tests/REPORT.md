@@ -1,4 +1,16 @@
-# Validação E2E — 27/11/2026
+# Validação E2E — atualizada em 28/11/2026
+
+## Bio pública e catálogo — 28/11/2026
+
+Oito cenários de Bio aprovados em uma rodada focada de 44,2s, porta 4189, um worker. Evidência: [about-bio-verified-final-report.json](./.artifacts/about-bio-verified-final-report.json). Cobrem salvar/reabrir/recarregar/exibir em 375/1440px, manutenção dos textos Sobre, quebras de linha, HTML exibido como texto, valores vazios/nulos, limpeza e falha de gravação com rascunho preservado. Capturas revisadas visualmente. O primeiro teste reproduziu os destaques fixos; rodadas intermediárias foram interrompidas para isolar HMR e corrigir o seletor da textarea para seu papel acessível textbox. Não representam execuções integrais da suíte.
+
+Build e TypeScript dos testes aprovados após a correção da Bio. Nenhuma migration ou gravação em banco real. Catálogo ampliado e publicação ainda em validação.
+
+O catálogo agora tem 167 opções, com busca por aliases/acentos e seis categorias adicionais de habilidades. Dois testes antigos de SVGs/Oracle e upload substituído por marca passaram em 23s totais; três cenários de categorias de Conhecimentos passaram em 46,3s. Build conjunto e TypeScript dos testes aprovados. O Vite avisa sobre chunk JS acima de 500kB (525,90kB, 179,05kB gzip); é um aviso de tamanho, não erro de build. A rodada específica das opções novas ainda precisa concluir.
+
+Rodada final das opções novas concluída: **3/3 aprovados em 1,6min**, porta 4190, um worker. Cenários de 375px (42,1s), 1440px (46,8s) e helper (1,7s). Cobertura e inventário em [TECHNOLOGY_CATALOG.md](../docs/TECHNOLOGY_CATALOG.md). Capturas de seletor em ambas as larguras revisadas. Rodadas preparatórias corrigiram a ordenação lexicográfica da fixture, o label da prévia e frações de pixel do marquee animado. Total: 16 testes focados aprovados em rodadas separadas, não uma suíte integral local. Publicação ainda depende de conferência remota.
+
+Confirmação posterior do commit anterior `ec74d70`: o job `140714328625` concluiu build, banco e **90/90 E2E** em uma execução de 3,6min. Esse resultado foi lido dos logs do GitHub Actions; não comprova as alterações atuais.
 
 ## Adendo: recuperação de senha no site e seção de projetos
 
@@ -96,3 +108,7 @@ recuperação adicionados durante a correção foram incluídos na validação.
 - Capturas de ícones no seletor/listagem mobile e build mobile revisadas visualmente. Rodadas iniciais dos testes novos exigiram corrigir uma asserção de cor do Bun e isolar recargas HMR; resultados finais acima não representam uma única execução integral de toda a suíte.
 - Regressão de logo de projeto com o novo select: upload, salvar, listagem, editor, reload, público e remoção aprovados em 13,5s (16,7s total), porta 4187. Capturas desktop do seletor e da faixa também revisadas visualmente.
 - Auth, REST e storage continuam simulados; nenhum dado ou credencial real utilizado nesses testes. Publicação desta alteração ainda depende da confirmação do novo SHA no manifesto remoto.
+
+Publicação posteriormente confirmada: commit `ec74d70`, Vercel e Supabase Preview aprovados; domínio e alias retornam `Build 1795809733 · ec74d70`, builtAt `2026-11-27T20:02:13.075Z`. O DOM público também confirmou o identificador compacto e fundos transparentes das dez marcas. A suíte integral verify deste commit ainda estava em andamento nesta consulta; não confundir o resultado dos testes focados com o run integral.
+
+Conferência adicional somente leitura em Chromium real na produção: os dez ícones medem 32×32 px e têm fundo transparente; nenhuma requisição falhou. [Captura da faixa publicada](./.artifacts/published-icons-ec74d70.png) revisada visualmente, sem placas pretas. Não houve login nem alteração de dados reais.

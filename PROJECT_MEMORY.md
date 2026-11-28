@@ -1,6 +1,6 @@
 # Memória do projeto — enpiricos-portfolio
 
-Atualizada em: 2026-11-27.
+Atualizada em: 2026-11-28.
 
 ## Como usar
 
@@ -44,6 +44,7 @@ Esta memória registra os pedidos do usuário e evita que precisem ser repetidos
 - Remover o texto fixo “Engenheiro de software · Rio de Janeiro” e o ponto azul acima do título/abaixo da logo.
 - Dados da empresa no site: apenas CNPJ e estado por extenso, com frase como “De Goiás para o mundo!” ao lado do CNPJ. Demais informações empresariais apenas no admin.
 - Manter empresa, desenvolvedor e textos do site separados.
+- A Bio de Desenvolvedor deve aparecer na seção Sobre da página principal, preservando quebras de linha. Textos adicionais de Sobre continuam separados em Textos do site. Não recolocar os destaques fixos “Produto digital”, “Arquitetura” e “Experiências web”.
 - Rodapé com logos reais de Instagram, LinkedIn, GitHub e demais redes configuradas.
 - Projetos devem permitir upload, edição e exibição de logo.
 - Visibilidade dos projetos precisa funcionar; uma lista publicada vazia não deve ressuscitar projetos de demonstração.
@@ -133,6 +134,20 @@ Limitar dados exibidos/consultados no frontend não restringe por si só o acess
 - Componente único de build no site, login e todas as áreas do admin: `Build <número> · <SHA de 7 caracteres>`, sem data, tag semântica ou quebra de linha. Número padrão é o instante da compilação em segundos Unix; `APP_BUILD_NUMBER` aceita contador numérico fornecido pelo CI. Não apresentar esse padrão como contador sequencial. O manifesto mantém versão técnica, SHA completo e data, além de buildNumber/shortCommit.
 - Build local e TypeScript dos testes aprovados; os dois testes focados de build (identidade em todas as áreas e layout em 375 px) passaram. Seis testes de categorias passaram em 1,1 min; quatro testes de ícones em 375/1440 px passaram em 63,3s na rodada final. Capturas do seletor/listagem em 375 px e do build mobile inspecionadas visualmente. Rodadas anteriores tiveram asserção incorreta sobre a cor do Bun e interferência de recarga HMR entre testes simultâneos; não foram falhas dos dados reais. Publicação desta alteração ainda em validação; atualizar com resultados reais antes de afirmar entrega em produção.
 - Os checks verify e Supabase Preview do commit anterior `bf7aee7` foram posteriormente consultados e ambos concluíram com sucesso. Isso não substitui consultar os checks do próximo commit.
+- Publicação confirmada: commit `ec74d700ee3161ad1c524520d59d9d8c8cb7a464`, autor enpiricos@gmail.com, push pela conta enpiricos, remoto main no mesmo SHA. Vercel sucesso, deployment `8H4fNCVC9Ly6jBgjCsRbcaTXPwVy`; domínio e alias retornam o novo manifesto, número `1795809733`, builtAt `2026-11-27T20:02:13.075Z`. O DOM público mostra `Build 1795809733 · ec74d70` e dez ícones com fundo transparente. Supabase Preview concluído com sucesso; verify ainda em andamento nesta consulta. Regressão de logo de projeto com select também passou (13,5s).
+- Navegador Chromium real, somente leitura em produção: dez ícones com fundo transparente e dimensões 32×32, build compacto correto e nenhuma requisição com falha. Captura publicada `tests/.artifacts/published-icons-ec74d70.png` revisada: marcas sem placas pretas, incluindo React, Git, Postgres, Figma, Node, Supabase e Docker. Nenhuma autenticação ou gravação remota realizada nesta conferência.
+
+### Bio pública e ampliação do catálogo — 28/11/2026
+
+- Pedido: a Bio salva no perfil não aparecia no site e três destaques eram fixos; depois solicitado ampliar marcas e habilidades, abrangendo a stack deste e dos demais projetos da pasta PROJETOS.
+- Causa da Bio: a consulta pública já selecionava `developer_profile.bio`, mas o JSX não renderizava o campo. Os três destaques estavam escritos diretamente no JSX. A Bio agora aparece no início do corpo de Sobre, com quebras de linha e texto escapado por React, sem interpretar HTML. Os textos adicionais continuam vindos de `site_content`; valores vazios/nulos não produzem parágrafos vazios. Removidos os três destaques fixos, sem inventar novas especialidades do usuário nem alterar o banco.
+- O campo Bio no admin informa por placeholder que será exibido na página principal. Reutilizada a gravação existente, sem novas colunas/migrations e sem sobrescrever textos adicionais.
+- Validação local da Bio: oito testes focados aprovados em 44,2s, incluindo edição/salvar/reload/público em 375/1440 px, limpeza, texto literal seguro, bio vazia/nula e falha de gravação seguida de nova tentativa. Capturas mobile/desktop revisadas. A primeira asserção reproduziu os destaques fixos; os testes de edição precisaram usar o papel textbox para localizar a textarea e isolar HMR durante trabalho concorrente. Não atribuir esses ajustes de teste a erro no banco real.
+- Confirmação posterior do commit anterior `ec74d70`: verify aprovado com **90/90 E2E** em uma execução de 3,6min; log do job `140714328625` consultado. Aprovação desse commit não comprova a próxima alteração.
+- Catálogo ampliado de 69 para 167 opções: 90 marcas no total (38 novas), 40 ferramentas com símbolos Lucide identificados como descritivos, 20 habilidades e 17 ícones de interface preservados. Levantamento de 10 projetos/13 manifests documentado em [docs/TECHNOLOGY_CATALOG.md](./docs/TECHNOLOGY_CATALOG.md); não confundir dependência declarada com domínio pessoal ou utilização em produção. Opções complementares modernas são identificadas separadamente no inventário. Não foram criados conhecimentos no banco automaticamente.
+- Busca do seletor agora considera nomes/aliases sem distinguir acentos, espaços, pontuação ou caixa; IDs anteriores preservados. Exemplos: seguranca, nodejs, react query, fontawesome. Select de categoria ganhou Habilidade, Inteligência artificial, Automação, Testes, Segurança e Dados, preservando Ferramenta como default e categorias legadas.
+- Regressões locais adicionais aprovadas: dois cenários de catálogo antigo/upload (23s totais) e três de categoria de Conhecimentos (46,3s). Build conjunto e TypeScript dos testes aprovados; o build informa aviso não bloqueante de chunk JS maior que 500kB (525,90kB, 179,05kB gzip), sem ocultar o aviso nem introduzir dependências.
+- Testes do catálogo ampliado: 3/3 aprovados em uma execução de 1,6min (375 px, 1440 px e helper de busca), cobrindo as 167 opções no seletor/lista/faixa, aliases, SVGs/cores das novas marcas, dimensões, transparência e pesquisa. Capturas mobile/desktop revisadas. Contando Bio e regressões, 16 testes focados aprovados em rodadas separadas, não uma suíte integral local. Publicação desta entrega ainda em andamento; não considerar publicada até conferir o novo SHA no manifesto remoto.
 
 1. Ler esta memória e inspecionar alterações locais antes de editar.
 2. Corrigir a causa e verificar o fluxo completo: editar, salvar, recarregar e exibir publicamente quando aplicável.

@@ -48,7 +48,7 @@ import {
   faWhatsapp,
   faYoutube,
 } from "@fortawesome/free-brands-svg-icons";
-import { TechnologyIcon, technologyIcons } from "./components/TechnologyIcon";
+import { TechnologyIcon, technologyIcons, technologyMatchesQuery } from "./components/TechnologyIcon";
 import { BuildVersion } from "./components/BuildVersion";
 import { supabase, supabaseConfigured, updateRecoveryPassword } from "./lib/supabase";
 import { formatCnpj, formatPhone, formatCep, states } from "./lib/formats";
@@ -128,7 +128,8 @@ const projectCategories = [
 ];
 const toolCategories = [
   "Ferramenta", "Frontend", "Backend", "Banco de dados", "DevOps", "Design",
-  "Linguagem", "Framework", "Outros",
+  "Linguagem", "Framework", "Habilidade", "Inteligência artificial", "Automação",
+  "Testes", "Segurança", "Dados", "Outros",
 ];
 function categoryOptions(defaults: string[], existing: string[], current: string) {
   // Keep exact saved values, including blank or custom legacy categories.
@@ -560,7 +561,7 @@ export function IconPicker({
 }) {
   const [search, setSearch] = useState("");
   const options = technologyIcons.filter((icon) =>
-    icon.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+    technologyMatchesQuery(icon.name, search),
   );
   return (
     <section className="icon-selector" aria-label="Escolha um ícone">
@@ -1780,6 +1781,7 @@ export default function AdminApp() {
                         {key === "bio" ? (
                           <textarea
                             rows={4}
+                            placeholder="Sua bio será exibida na seção Sobre da página principal."
                             value={developerForm[key]}
                             onChange={(e) =>
                               setDeveloperForm({

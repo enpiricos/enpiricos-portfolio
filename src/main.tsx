@@ -10,7 +10,6 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   AtSign,
-  Check,
   Code2,
   Menu,
   X,
@@ -293,6 +292,10 @@ function App() {
     ).catch(() => setProfile(fallbackProfile));
   }, []);
 
+  const aboutBio = (profile.bio ?? "").trim();
+  const aboutTexts = [profile.about_text_one, profile.about_text_two]
+    .map((text) => (text ?? "").trim())
+    .filter(Boolean);
   const socials = [
     profile.github_url && {
       href: profile.github_url,
@@ -418,21 +421,12 @@ function App() {
               <br />
               <span>{profile.about_title.split(" ").slice(2).join(" ")}</span>
             </h2>
-            <div className="about-body">
-              <p>{profile.about_text_one}</p>
-              <p>{profile.about_text_two}</p>
-            </div>
-            <div className="skill-list">
-              <span>
-                <Check size={15} /> Produto digital
-              </span>
-              <span>
-                <Check size={15} /> Arquitetura
-              </span>
-              <span>
-                <Check size={15} /> Experiências web
-              </span>
-            </div>
+            {(aboutBio || aboutTexts.length > 0) && (
+              <div className="about-body">
+                {aboutBio && <p className="developer-bio">{aboutBio}</p>}
+                {aboutTexts.map((text, index) => <p key={index}>{text}</p>)}
+              </div>
+            )}
           </div>
         </section>
         {profile.show_projects && (
