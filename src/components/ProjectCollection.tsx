@@ -3,6 +3,7 @@ import { formatProjectStack } from "../lib/projectTechnologies";
 import "./ProjectCollection.css";
 
 export type PublicProject = {
+  id?: string;
   number: string;
   title: string;
   eyebrow: string;

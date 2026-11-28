@@ -1,5 +1,14 @@
 # Validação E2E — atualizada em 28/11/2026
 
+## Clientes, experiências e ordenação — 28/11/2026
+
+- Clientes: **14/14 aprovados na execução integral final**, 232s, porta4202/um worker ([relatório](./.artifacts/clients-4202/report-final.json)). CRUD em375/1440px, visibilidade/reload/público, logo/upload, links seguros, campos obrigatórios, tabela ausente, falhas/repetição e confirmação de exclusão. Primeira rodada13/14 encontrou perda real de foco ao desabilitar controles; corrigido e coberto por foco no Salvar e Escape após erro. Capturas finais revisadas.
+- Experiências: **20 cenários distintos aprovados em rodadas separadas**, porta4203/um worker. Primeira rodada17/19; os dois CRUDs375/1440px excederam60s e passaram com esperas explícitas e prazo ampliado ([reteste2/2](./.artifacts/experience-4203/crud-final-report.json),65,9s). Novo cenário de foco após erro mais dois relacionados passaram3/3 em102,7s ([relatório](./.artifacts/experience-4203/focus-final-report.json)). Não afirmar uma execução integral20/20. Cobertura inclui datas/leap day, trabalhos atuais, sobreposições/lacunas, ocultos, inválidos/futuros, CRUD, rascunho/retry e Escape. Capturas375/1440 revisadas.
+- Ordem: **7/7** em42,7s ([relatório](./.artifacts/site-order-report.json)) e **2/2** integrados em51,2s ([relatório](./.artifacts/site-order-integrated-report.json)), porta4201. Ordem real do DOM/menu com clientes/experiências em375/1000px, projetos/ocultos/novos, metadados independentes de textos, falha/retry e compatibilidade com banco sem colunas.
+- Regressões: oito cenários validados em duas rodadas, porta4204:7/8 na primeira e reteste1/1 aprovado em45,6s ([relatório](./.artifacts/engagement-regression-retest-report.json)). O fluxo longo1440px ultrapassou60s na primeira execução. Login/sessão, textos/erro, conhecimentos aleatórios, controle global de projetos e título/layout preservados.
+- Total: **51 cenários distintos em rodadas separadas**, Auth/REST/storage simulados, rede externa bloqueada. Nenhum cadastro fictício em produção. **4/4 testes PostgreSQL/PGlite**,32 asserções, incluindo RLS anon/autenticado/admin, checks, inicialização e reexecução preservando dados/ordens. Build final e TypeScript fonte/testes aprovados; aviso não bloqueante de chunk534,31kB/181,70kB gzip mantido. Diagnósticos sem erros.
+- Antes do push, schema anterior de título/layout respondeu200; verify e Supabase Preview de d0cf7b0 concluíram com sucesso. Estrutura nova ainda retornava400/42703 e404/PGRST205. Publicação/ativação desta entrega serão verificadas separadamente, após o check Supabase; o teste PGlite não comprova banco remoto.
+
 ## Disposição de projetos e título da aba — 28/11/2026
 
 - **6/6** cenários de configurações em 75,6s, porta4197: [relatório](./.artifacts/site-presentation-verified-report.json). Salvar/reabrir/reload/público/login em375/1440px, título independente do H1, limpeza/default, conteúdo/visibilidade preservados, falha/repetição, texto HTML literal e compatibilidade com banco sem colunas novas. Capturas mobile/desktop revisadas. Rodada preparatória interrompida após nome acessível do select incorporar ajuda; corrigido com aria-label/aria-describedby.
@@ -9,6 +18,8 @@
 - Build e TypeScript dos testes aprovados; aviso de chunk527,23kB não ocultado. Consulta pública real retornou42703 para as colunas novas: é necessário aplicar somente [a nova migração](../supabase/migrations/20261128000100_site_presentation.sql). Nenhuma gravação/migration remota executada nesta validação.
 
 CI anterior `21d99ed`: **125/126** E2E aprovados; única falha de precisão geométrica na faixa Linux (32.0009765625px). O teste do catálogo agora exige CSS32px exato e tolera menos de0,05px na bounding box transformada. Reteste focado **3/3 aprovado em1,9min**, porta4200 ([relatório](./.artifacts/catalog-subpixel-report.json)). Total atual38 E2E focados em quatro execuções e3 testes PGlite, não uma execução integral. Não declarar o CI anterior inteiramente aprovado.
+
+Publicação do código confirmada em `d0cf7b0`: Vercel sucesso; domínio/alias no build `1795881908 · d0cf7b0` de `2026-11-28T16:05:08.833Z`. Chromium real confirmou título padrão,7 cartões em lista, login e novos controles no JS servido, sem autenticação/escrita remota. Consulta ao schema continua400/42703: **migração de produção pendente**, logo o novo salvamento ainda depende dessa etapa. Verify/Supabase Preview em andamento nessa consulta.
 
 ## Conhecimentos: ordem aleatória e prevenção de duplicados — 28/11/2026
 

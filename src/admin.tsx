@@ -9,6 +9,11 @@ import {
 import type { Session } from "@supabase/supabase-js";
 import {
   ArrowLeft,
+  ArrowUp,
+  ArrowDown,
+  Users,
+  BriefcaseBusiness,
+  ListOrdered,
   Building2,
   Check,
   CircleAlert,
@@ -53,6 +58,11 @@ import { BuildVersion } from "./components/BuildVersion";
 import { ProjectTechnologyPicker } from "./components/ProjectTechnologyPicker";
 import { findKnowledgeDuplicate } from "./lib/knowledgeDuplicates";
 import { defaultPresentation, publishPresentation, resolvePresentation, type ProjectLayout } from "./lib/sitePresentation";
+import { defaultSectionOrder, moveItem, orderProjects, resolveSiteOrder, sectionLabels, type SiteOrder, type SectionId } from "./lib/siteOrder";
+import { ClientManager } from "./components/ClientManager";
+import { ExperienceManager } from "./components/ExperienceManager";
+import type { AdminUi } from "./components/AdminUi";
+import "./components/OrderControls.css";
 import { supabase, supabaseConfigured, updateRecoveryPassword } from "./lib/supabase";
 import { formatCnpj, formatPhone, formatCep, states } from "./lib/formats";
 import { clearRecoveryUrl, hasRecoveryCallback, hasRecoveryError, hasRecoveryMethod, recoveryPending, setRecoveryPending } from "./lib/authRecovery";
@@ -126,7 +136,8 @@ type Content = {
   contact_title: string;
   contact_text: string;
 };
-type Tab = "projects" | "company" | "developer" | "content" | "tools";
+type EditorTab = "projects" | "company" | "developer" | "content" | "tools";
+type Tab = EditorTab | "clients" | "experiences" | "sections";
 type Notice = { id: number; text: string; error: boolean };
 const projectCategories = [
   "Aplicação", "Web", "Mobile", "API", "Integração", "Automação", "Dados e IA", "Outros",
@@ -206,6 +217,9 @@ const emptyContent: Content = {
 };
 const tabs = [
   { id: "projects", label: "Projetos", Icon: FolderKanban },
+  { id: "clients", label: "Clientes", Icon: Users },
+  { id: "experiences", label: "Experiências", Icon: BriefcaseBusiness },
+  { id: "sections", label: "Seções do site", Icon: ListOrdered },
   { id: "company", label: "Empresa", Icon: Building2 },
   { id: "developer", label: "Desenvolvedor", Icon: UserRound },
   { id: "content", label: "Textos do site", Icon: FileText },
@@ -633,7 +647,7 @@ export default function AdminApp() {
   const [company, setCompany] = useState(emptyCompany);
   const [developer, setDeveloper] = useState(emptyDeveloper);
   const [content, setContent] = useState(emptyContent);
-  const [modal, setModal] = useState<Tab | null>(null);
+  const [modal, setModal] = useState<EditorTab | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [projectForm, setProjectForm] = useState(emptyProject);
   const [toolForm, setToolForm] = useState(emptyTool);
@@ -641,6 +655,10 @@ export default function AdminApp() {
   const [developerForm, setDeveloperForm] = useState(emptyDeveloper);
   const [contentForm, setContentForm] = useState(emptyContent);
   const [presentationAvailable, setPresentationAvailable] = useState(false);
+  const [siteOrder, setSiteOrder] = useState<SiteOrder>(resolveSiteOrder);
+  const [sectionDraft, setSectionDraft] = useState<SectionId[]>([...defaultSectionOrder]);
+  const [orderAvailable, setOrderAvailable] = useState(false);
+  const displayedProjects = orderProjects(projects, siteOrder.projects_order);
   const notify = (text: string, error = false) =>
     setNotice({ id: ++noticeId.current, text, error });
   const run = async (action: () => Promise<void>) => {
@@ -810,6 +828,10 @@ export default function AdminApp() {
     if (s.data) {
       setContent({ ...recordDraft(s.data as Content, emptyContent), ...resolvePresentation(s.data) });
       setPresentationAvailable(Object.hasOwn(s.data, "page_title") && Object.hasOwn(s.data, "projects_layout"));
+      const savedOrder = resolveSiteOrder(s.data);
+      setSiteOrder(savedOrder);
+      setSectionDraft(savedOrder.sections_order);
+      setOrderAvailable(Object.hasOwn(s.data, "projects_order") && Object.hasOwn(s.data, "sections_order"));
     }
     const errors = [p, t, c, d, s].flatMap((r, i) =>
       r.error
@@ -899,6 +921,24 @@ export default function AdminApp() {
       notify(data.show_projects ? "Seção de projetos exibida no site." : "Seção de projetos ocultada do site.");
     });
   }
+  function saveSiteOrder(change: Partial<SiteOrder>) {
+    if (loadError) return;
+    void run(async () => {
+      if (!orderAvailable) throw new Error("Aplique a atualização de clientes, experiências e ordenação no banco e recarregue o painel.");
+      const { data, error } = await supabase!.from("site_content").update(change).eq("id", "main").select().single();
+      if (error) throw error;
+      if (!data) throw new Error("Não foi possível confirmar a ordem salva.");
+      const savedOrder = resolveSiteOrder(data);
+      setSiteOrder(savedOrder);
+      if (change.sections_order) setSectionDraft(savedOrder.sections_order);
+      notify("Ordem salva. Recarregue o site para conferir.");
+    });
+  }
+  function moveProject(id: string, direction: -1 | 1) {
+    const index = displayedProjects.findIndex(project => project.id === id);
+    if (index < 0 || index + direction < 0 || index + direction >= displayedProjects.length) return;
+    saveSiteOrder({ projects_order: moveItem(displayedProjects, index, direction).map(project => project.id) });
+  }
   function openProject(project?: Project) {
     if (busy || loadError) return;
     setEditing(project?.id ?? null);
@@ -925,7 +965,7 @@ export default function AdminApp() {
     );
     setModal("tools");
   }
-  function openProfile(kind: Tab) {
+  function openProfile(kind: "company" | "developer" | "content") {
     if (busy || loadError) return;
     setCompanyForm({ ...company });
     setDeveloperForm({ ...developer, phone: formatPhone(developer.phone) });
@@ -1230,6 +1270,7 @@ export default function AdminApp() {
       </div>
     );
   const selected = tabs.find((t) => t.id === tab)!;
+  const ui: AdminUi = { Field, Modal, ImageUpload };
   return (
     <div className="admin-shell">
       {toast}
@@ -1305,9 +1346,27 @@ export default function AdminApp() {
           </section>
         ) : (
           <>
+            {tab === "clients" && <ClientManager ui={ui} notify={notify} />}
+            {tab === "experiences" && <ExperienceManager ui={ui} notify={notify} />}
+            {tab === "sections" && <section className="admin-panel">
+              <h2>Ordem das seções do site</h2>
+              <p className="panel-description">Use subir e descer e depois salve. A ordem visual, de leitura e de navegação acompanha esta lista. Seções sem conteúdo continuam ocultas.</p>
+              {!orderAvailable && <p role="note">A ordenação precisa da atualização do banco de clientes, experiências e seções.</p>}
+              <ol className="order-list" aria-label="Ordem das seções">
+                {sectionDraft.map((id, index) => <li key={id}>
+                  <span>{index + 1}. {sectionLabels[id]}</span>
+                  <div className="order-buttons">
+                    <button type="button" aria-label={`Subir seção ${sectionLabels[id]}`} disabled={busy || !orderAvailable || index === 0} onClick={() => setSectionDraft(current => moveItem(current, index, -1))}><ArrowUp /></button>
+                    <button type="button" aria-label={`Descer seção ${sectionLabels[id]}`} disabled={busy || !orderAvailable || index === sectionDraft.length - 1} onClick={() => setSectionDraft(current => moveItem(current, index, 1))}><ArrowDown /></button>
+                  </div>
+                </li>)}
+              </ol>
+              <button type="button" className="admin-primary" disabled={busy || !orderAvailable} onClick={() => saveSiteOrder({ sections_order: sectionDraft })}><Save />Salvar ordem das seções</button>
+            </section>}
             {tab === "projects" && (
               <section className="admin-panel project-section-settings">
                 <h2>Seção de projetos no site</h2>
+                {!orderAvailable && <p role="note">Para mudar a ordem dos projetos, aplique a atualização de clientes, experiências e ordenação no banco e recarregue o painel.</p>}
                 <div className="visibility-control">
                   <button type="button" className="visibility-switch" role="switch" aria-label="Exibir seção de projetos"
                     aria-describedby="project-section-help" aria-checked={content.show_projects}
@@ -1353,7 +1412,7 @@ export default function AdminApp() {
                   listagem, a alteração é salva imediatamente.
                 </p>
                 <div className="project-admin-list">
-                  {(tab === "projects" ? projects : tools).map((item) => (
+                  {(tab === "projects" ? displayedProjects : tools).map((item, itemIndex) => (
                     <div className="project-admin-item" key={item.id}>
                       <div className="admin-item-leading">
                         <div className="admin-item-visual">
@@ -1391,6 +1450,10 @@ export default function AdminApp() {
                         </div>
                       </div>
                       <div className="item-actions">
+                        {tab === "projects" && "title" in item && <div className="order-buttons">
+                          <button type="button" aria-label={`Subir projeto ${item.title}`} disabled={busy || !orderAvailable || itemIndex === 0} onClick={() => moveProject(item.id, -1)}><ArrowUp /></button>
+                          <button type="button" aria-label={`Descer projeto ${item.title}`} disabled={busy || !orderAvailable || itemIndex === displayedProjects.length - 1} onClick={() => moveProject(item.id, 1)}><ArrowDown /></button>
+                        </div>}
                         <button
                           className="visibility-toggle"
                           disabled={busy}

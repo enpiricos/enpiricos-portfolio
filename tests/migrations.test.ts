@@ -9,6 +9,7 @@ const upgrade = "migrations/20261120_portfolio_admin_upgrade.sql";
 const separate = "migrations/20261121000100_separate_company_developer.sql";
 const sectionVisibility = "migrations/20261127000100_project_section_visibility.sql";
 const presentation = "migrations/20261128000100_site_presentation.sql";
+const engagements = "migrations/20261128000200_clients_experiences_order.sql";
 async function database() {
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(`
@@ -36,6 +37,7 @@ test("migrations têm versões únicas e sequência de dependências válida", a
     "20261121000400_remove_fixed_hero_kicker.sql",
     "20261127000100_project_section_visibility.sql",
     "20261128000100_site_presentation.sql",
+    "20261128000200_clients_experiences_order.sql",
   ]);
 });
 
@@ -56,6 +58,7 @@ test("inicialização e reexecução das migrations não apagam perfis nem dupli
     ).toEqual([{ hero_title: "Título original" }]);
     await db.exec(await sql(sectionVisibility));
     await db.exec(await sql(presentation));
+    await db.exec(await sql(engagements));
     expect((await db.query("select show_projects from site_content")).rows).toEqual([{ show_projects: true }]);
     await db.exec(`
       update developer_profile set full_name='Perfil salvo no admin', phone='(62) 98888-7777';
@@ -64,11 +67,16 @@ test("inicialização e reexecução das migrations não apagam perfis nem dupli
       update projects set is_published=false where id=(select id from projects order by id limit 1);
     `);
     const tables = [
+      "clients",
+      "experiences",
       "projects",
       "company_profile",
       "developer_profile",
       "site_content",
     ];
+    await db.exec(`insert into clients(name,is_published) values('Cliente salvo',false);
+      insert into experiences(company,role,start_date,end_date) values('Empresa salva','Engenharia','2020-01-01','2021-01-01');
+      update site_content set sections_order=array['contato','sobre'], projects_order=array[]::uuid[];`);
     const before = await Promise.all(
       tables.map((table) =>
         db.query("select * from " + table + " order by id"),
@@ -83,6 +91,7 @@ test("inicialização e reexecução das migrations não apagam perfis nem dupli
       await db.exec(await sql("migrations/20261121000400_remove_fixed_hero_kicker.sql"));
       await db.exec(await sql(sectionVisibility));
       await db.exec(await sql(presentation));
+      await db.exec(await sql(engagements));
     }
     const after = await Promise.all(
       tables.map((table) =>
@@ -90,7 +99,7 @@ test("inicialização e reexecução das migrations não apagam perfis nem dupli
       ),
     );
     // Project migration adds a blank logo column without changing existing data.
-    after[0].rows.forEach(
+    after[tables.indexOf("projects")].rows.forEach(
       (row) => delete (row as Record<string, unknown>).logo_url,
     );
     expect(after.map((result) => result.rows)).toEqual(
@@ -105,6 +114,35 @@ test("inicialização e reexecução das migrations não apagam perfis nem dupli
   }
 }, 30_000);
 
+test("clientes e experiências: RLS oculta rascunhos e restringe escrita aos administradores", async () => {
+  const db = await database();
+  try {
+    const files = (await readdir(new URL("../supabase/migrations/", import.meta.url))).filter(file => file.endsWith('.sql')).sort();
+    for (const file of files) await db.exec(await sql('migrations/' + file));
+    await db.exec(`grant usage on schema auth to anon, authenticated;
+      create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.user',true),'')::uuid $$;
+      insert into auth.users(id) values ('00000000-0000-4000-8000-000000000001');
+      insert into admin_users(user_id,email) values('00000000-0000-4000-8000-000000000001','admin@example.test');
+      insert into clients(name,is_published) values('Publicado',true),('Privado',false);
+      insert into experiences(company,role,start_date,is_published) values('Publicado','Dev','2020-01-01',true),('Privado','Dev','2020-01-01',false);
+      set role anon;`);
+    expect((await db.query('select name from clients')).rows).toEqual([{ name: 'Publicado' }]);
+    expect((await db.query('select company from experiences')).rows).toEqual([{ company: 'Publicado' }]);
+    await expect(db.exec("insert into clients(name) values('Indevido')")).rejects.toThrow();
+    await db.exec('reset role; set role authenticated;');
+    expect((await db.query('select name from clients')).rows).toEqual([{ name: 'Publicado' }]);
+    await expect(db.exec("insert into experiences(company,role,start_date) values('Indevido','Dev','2020-01-01')")).rejects.toThrow();
+    expect((await db.query("update clients set name='Indevido' returning id")).rows).toEqual([]);
+    await db.exec("select set_config('test.user','00000000-0000-4000-8000-000000000001',false)");
+    expect((await db.query('select name from clients order by name')).rows).toEqual([{ name: 'Privado' }, { name: 'Publicado' }]);
+    expect((await db.query('select company from experiences')).rows).toHaveLength(2);
+    await db.exec("insert into clients(name) values('Admin criou'); update site_content set sections_order=array['contato','sobre'] where id='main';");
+    expect((await db.query("select sections_order from site_content where id='main'")).rows).toEqual([{ sections_order: ['contato','sobre'] }]);
+    await expect(db.exec("insert into experiences(company,role,start_date,end_date) values('Data inválida','Dev','2021-01-01','2020-01-01')")).rejects.toThrow();
+    await expect(db.exec("insert into clients(name,website) values('URL inválida','javascript:alert(1)')")).rejects.toThrow();
+  } finally { await db.close(); }
+}, 30_000);
+
 test("Preview vazio inicializa só pelas migrations, na ordem real, sem depender de schema.sql manual", async () => {
   const db = await database();
   try {
@@ -115,7 +153,10 @@ test("Preview vazio inicializa só pelas migrations, na ordem real, sem depender
       await db.exec(await sql("migrations/" + file));
       await db.query("insert into supabase_migrations.schema_migrations(version) values ($1)", [file.split("_")[0]]);
     }
-    expect((await db.query("select version from supabase_migrations.schema_migrations")).rows).toHaveLength(7);
+    expect((await db.query("select version from supabase_migrations.schema_migrations")).rows).toHaveLength(8);
+    expect((await db.query("select projects_order,sections_order from site_content where id='main'")).rows).toEqual([{ projects_order: [], sections_order: ['apresentacao','conhecimentos','sobre','clientes','projetos','experiencias','processo','contato'] }]);
+    expect((await db.query("select * from clients")).rows).toEqual([]);
+    expect((await db.query("select * from experiences")).rows).toEqual([]);
     expect((await db.query("select page_title, projects_layout from site_content where id='main'")).rows).toEqual([{ page_title: 'Eliseu Guimarães — Engenheiro de Software', projects_layout: 'list' }]);
     expect((await db.query("select show_projects from site_content where id='main'")).rows).toEqual([{ show_projects: true }]);
     await db.exec("insert into site_content(id) values ('default-check')");

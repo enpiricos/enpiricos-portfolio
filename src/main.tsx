@@ -28,6 +28,11 @@ import { BuildVersion } from "./components/BuildVersion";
 import { ProjectCollection, type PublicProject } from "./components/ProjectCollection";
 import { SitePresentation } from "./components/SitePresentation";
 import type { ProjectLayout } from "./lib/sitePresentation";
+import { OrderedSections } from "./components/OrderedSections";
+import { ClientsSection, type Client } from "./components/ClientsSection";
+import { ExperienceSection, type Experience } from "./components/ExperienceSection";
+import { orderProjects, type SiteOrder } from "./lib/siteOrder";
+import { experienceInterval } from "./lib/experienceDuration";
 import { shuffleItems } from "./lib/shuffle";
 
 type Project = PublicProject;
@@ -209,7 +214,7 @@ const fallbackProfile: Profile = {
     "Conte o que você está construindo e vamos pensar juntos nos próximos passos.",
 };
 
-function App({ projectLayout }: { projectLayout: ProjectLayout }) {
+function App({ projectLayout, order }: { projectLayout: ProjectLayout; order: SiteOrder }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [profile, setProfile] = useState<Profile>(fallbackProfile);
   const [company, setCompany] = useState<PublicCompany>({
@@ -218,10 +223,17 @@ function App({ projectLayout }: { projectLayout: ProjectLayout }) {
   });
   const [projects, setProjects] = useState<Project[]>([]);
   const [tools, setTools] = useState<Tool[]>([]);
+  const [clients, setClients] = useState<Client[]>([]);
+  const [experiences, setExperiences] = useState<Experience[]>([]);
   const closeMenu = () => setMenuOpen(false);
 
   useEffect(() => {
     if (!supabase) return;
+    // Optional new tables fail closed without interrupting existing sections.
+    void Promise.resolve(supabase.from("clients").select("id,name,description,website,logo_url,is_published,sort_order,created_at").eq("is_published", true).order("created_at").order("id"))
+      .then(({ data, error }) => { if (!error && data) setClients(data as Client[]); }).catch(() => {});
+    void Promise.resolve(supabase.from("experiences").select("id,company,role,description,start_date,end_date,is_published,created_at").eq("is_published", true).order("start_date", { ascending: false }).order("id"))
+      .then(({ data, error }) => { if (!error && data) setExperiences(data as Experience[]); }).catch(() => {});
     Promise.all([
       supabase
         .from("company_profile")
@@ -245,7 +257,7 @@ function App({ projectLayout }: { projectLayout: ProjectLayout }) {
       supabase
         .from("projects")
         .select(
-          "title, eyebrow, description, stack, href, logo_url, tone, sort_order",
+          "id, title, eyebrow, description, stack, href, logo_url, tone, sort_order",
         )
         .eq("is_published", true)
         .order("created_at", { ascending: true })
@@ -315,6 +327,11 @@ function App({ projectLayout }: { projectLayout: ProjectLayout }) {
   ].filter(Boolean) as { href: string; label: string; icon: React.ReactNode }[];
   const state =
     stateNames[company.state.trim().toUpperCase()] || company.state.trim();
+  const visibleSections = order.sections_order.filter(id => !["apresentacao", "conhecimentos"].includes(id)
+    && (id !== "projetos" || profile.show_projects)
+    && (id !== "clientes" || clients.length > 0)
+    && (id !== "experiencias" || experiences.some(item => item.is_published && experienceInterval(item))));
+  const sectionNumber = (id: string) => String(visibleSections.indexOf(id as typeof visibleSections[number]) + 1).padStart(2, "0");
 
   return (
     <div className="site-shell">
@@ -330,24 +347,15 @@ function App({ projectLayout }: { projectLayout: ProjectLayout }) {
           {menuOpen ? <X size={22} /> : <Menu size={22} />}
         </button>
         <nav className={menuOpen ? "nav-links open" : "nav-links"}>
-          <a href="#sobre" onClick={closeMenu}>
-            Sobre
-          </a>
-          {profile.show_projects && (
-            <a href="#projetos" onClick={closeMenu}>
-              Projetos
-            </a>
-          )}
-          <a href="#processo" onClick={closeMenu}>
-            Processo
-          </a>
-          <a className="nav-cta" href="#contato" onClick={closeMenu}>
-            Vamos conversar <ArrowUpRight size={16} />
-          </a>
+          {visibleSections.map(id => <a key={id} className={id === "contato" ? "nav-cta" : undefined} href={`#${id}`} onClick={closeMenu}>
+            {({ sobre: "Sobre", projetos: "Projetos", processo: "Processo", clientes: "Clientes", experiencias: "Experiências", contato: "Vamos conversar" } as Record<string, string>)[id]}
+            {id === "contato" && <ArrowUpRight size={16} />}
+          </a>)}
         </nav>
       </header>
       <main id="top">
-        <section className="hero">
+        <OrderedSections order={order.sections_order}>
+        <section id="apresentacao" className="hero">
           <div className="hero-copy">
             <h1>
               {profile.hero_title.split(" ").slice(0, 2).join(" ")}
@@ -387,6 +395,7 @@ function App({ projectLayout }: { projectLayout: ProjectLayout }) {
             </div>
           </div>
         </section>
+        <div id="conhecimentos">
         <div className="brand-line">
           <span>enpiricos</span>
           <span className="line" />
@@ -395,8 +404,9 @@ function App({ projectLayout }: { projectLayout: ProjectLayout }) {
           <span>tecnologia que resolve</span>
         </div>
         {tools.length > 0 && <ToolsMarquee tools={tools} />}
+        </div>
         <section id="sobre" className="about page-section">
-          <div className="section-kicker">/ 01 — sobre</div>
+          <div className="section-kicker">/ {sectionNumber("sobre")} — sobre</div>
           <div className="about-content">
             <div className="about-profile-card">
               <div className="about-portrait">
@@ -424,9 +434,10 @@ function App({ projectLayout }: { projectLayout: ProjectLayout }) {
             )}
           </div>
         </section>
+        <ClientsSection id="clientes" clients={clients} />
         {profile.show_projects && (
           <section id="projetos" className="projects page-section">
-            <div className="section-kicker">/ 02 — projetos</div>
+            <div className="section-kicker">/ {sectionNumber("projetos")} — projetos</div>
             <div className="projects-content">
               <div className="section-intro">
                 <h2>
@@ -436,12 +447,13 @@ function App({ projectLayout }: { projectLayout: ProjectLayout }) {
                 </h2>
                 <p>Alguns projetos que mostram como penso, construo e entrego.</p>
               </div>
-              <ProjectCollection projects={projects} layout={projectLayout} />
+              <ProjectCollection projects={orderProjects(projects, order.projects_order).map((project, index) => ({ ...project, number: String(index + 1).padStart(2, "0") }))} layout={projectLayout} />
             </div>
           </section>
         )}
+        <ExperienceSection id="experiencias" experiences={experiences} />
         <section id="processo" className="process page-section">
-          <div className="section-kicker">/ 03 — processo</div>
+          <div className="section-kicker">/ {sectionNumber("processo")} — processo</div>
           <div className="process-content">
             <h2>{profile.process_title}</h2>
             <p className="process-intro">{profile.process_text}</p>
@@ -465,7 +477,7 @@ function App({ projectLayout }: { projectLayout: ProjectLayout }) {
           </div>
         </section>
         <section id="contato" className="contact page-section">
-          <div className="section-kicker">/ 04 — contato</div>
+          <div className="section-kicker">/ {sectionNumber("contato")} — contato</div>
           <div className="contact-content">
             <img
               src="/brand/enpiricos-logo-branca.svg"
@@ -488,6 +500,7 @@ function App({ projectLayout }: { projectLayout: ProjectLayout }) {
             )}
           </div>
         </section>
+        </OrderedSections>
       </main>
       <footer className="footer">
         <span>© 2026 enpiricos</span>
@@ -515,4 +528,4 @@ function App({ projectLayout }: { projectLayout: ProjectLayout }) {
 
 const root = createRoot(document.getElementById("root")!);
 const isAdmin = window.location.pathname.replace(/\/+$/, "") === "/admin" || hasRecoveryCallback();
-root.render(<SitePresentation>{(settings) => isAdmin ? <AdminApp /> : <App projectLayout={settings.projects_layout} />}</SitePresentation>);
+root.render(<SitePresentation>{(settings) => isAdmin ? <AdminApp /> : <App projectLayout={settings.projects_layout} order={settings} />}</SitePresentation>);
