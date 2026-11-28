@@ -51,6 +51,7 @@ import {
 import { TechnologyIcon, technologyIcons, technologyMatchesQuery } from "./components/TechnologyIcon";
 import { BuildVersion } from "./components/BuildVersion";
 import { ProjectTechnologyPicker } from "./components/ProjectTechnologyPicker";
+import { findKnowledgeDuplicate } from "./lib/knowledgeDuplicates";
 import { supabase, supabaseConfigured, updateRecoveryPassword } from "./lib/supabase";
 import { formatCnpj, formatPhone, formatCep, states } from "./lib/formats";
 import { clearRecoveryUrl, hasRecoveryCallback, hasRecoveryError, hasRecoveryMethod, recoveryPending, setRecoveryPending } from "./lib/authRecovery";
@@ -935,6 +936,17 @@ export default function AdminApp() {
           modal === "projects"
             ? projectForm
             : { ...toolForm, name: toolForm.name.trim() };
+        if (modal === "tools") {
+          // Include hidden rows and re-read immediately before writing: the
+          // editor's initial list may have become stale in another client.
+          const latest = await supabase.from("tools").select("id,name,icon,icon_name,icon_url");
+          if (latest.error) throw latest.error;
+          if (!latest.data) throw new Error("Não foi possível verificar os conhecimentos. Tente novamente.");
+          const duplicate = findKnowledgeDuplicate(toolForm, latest.data, editing);
+          if (duplicate) throw new Error(
+            `Este conhecimento já está cadastrado (${duplicate.name?.trim() || duplicate.icon_name || duplicate.icon || "imagem personalizada"}). Edite o cadastro existente.`,
+          );
+        }
         const result = editing
           ? await supabase
               .from(modal)
@@ -1043,7 +1055,7 @@ export default function AdminApp() {
         "image/webp": "webp",
         "image/svg+xml": "svg",
       };
-      if (!extensions[file.type])
+      if (!Object.hasOwn(extensions, file.type))
         throw new Error("Escolha uma imagem PNG, JPG, WebP ou SVG.");
       if (file.size > 5 * 1024 * 1024)
         throw new Error("A imagem deve ter no máximo 5 MB.");

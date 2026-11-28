@@ -83,7 +83,7 @@ test("build compacto não quebra linha nem ultrapassa a tela de 375px", async ({
   await page.screenshot({ path: testInfo.outputPath("compact-build-375.png"), fullPage: true });
 });
 
-test("ordem de criação prevalece sobre sort_order legado no admin e no site", async ({ page, mock }) => {
+test("admin mantém ordem de criação e site preserva os itens ao embaralhar", async ({ page, mock }) => {
   const tool = mock.tables.tools[0];
   mock.tables.tools = [
     { ...tool, id: "new", name: "Criado depois", sort_order: -100, created_at: "2026-02-01T00:00:00Z" },
@@ -93,7 +93,8 @@ test("ordem de criação prevalece sobre sort_order legado no admin e no site", 
   await page.getByRole("button", { name: "Conhecimentos", exact: true }).click();
   await expect(page.locator(".project-admin-item strong")).toHaveText(["Criado antes", "Criado depois"]);
   await publicReady(page);
-  await expect(page.locator(".tools-sequence").first().locator(".tool-name")).toHaveText(["Criado antes", "Criado depois"]);
+  await expect(page.locator(".tools-sequence").first().locator(".tool-name")).toHaveCount(2);
+  expect((await page.locator(".tools-sequence").first().locator(".tool-name").allTextContents()).sort()).toEqual(["Criado antes", "Criado depois"]);
 });
 
 test("todos os editores têm ícones junto aos rótulos, com LinkedIn e WhatsApp reais", async ({ page }) => {

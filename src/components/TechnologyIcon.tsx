@@ -248,13 +248,19 @@ const aliases: Record<string, string> = {
   iconspackreactsimpleicons: "React Simple Icons",
 };
 
+/** Resolve persisted names and aliases using only the catalog's own entries. */
+export function canonicalTechnologyName(name: string): string | undefined {
+  const key = normalize(name);
+  return canonicalNames.get(key)
+    ?? (Object.hasOwn(aliases, key) ? aliases[key] : undefined);
+}
+
 /** Search labels and compatible aliases without accents, spacing or punctuation. */
 export function technologyMatchesQuery(name: string, query: string): boolean {
   const normalizedName = normalize(name);
   const normalizedQuery = normalize(query);
   if (!normalizedQuery || normalizedName.includes(normalizedQuery)) return true;
-  const canonical = canonicalNames.get(normalizedName)
-    ?? (Object.hasOwn(aliases, normalizedName) ? aliases[normalizedName] : undefined);
+  const canonical = canonicalTechnologyName(name);
   return Boolean(canonical && (normalize(canonical).includes(normalizedQuery)
     || Object.entries(aliases).some(([alias, target]) =>
       target === canonical && normalize(alias).includes(normalizedQuery))));
@@ -272,9 +278,7 @@ function brandNeedsOutline(hex: string): boolean {
 
 /** URL takes precedence; missing/unknown names render an explicit help icon. */
 export function TechnologyIcon({ name, url, label }: TechnologyIconProps) {
-  const normalized = normalize(name ?? "");
-  const canonical = canonicalNames.get(normalized)
-    ?? (Object.hasOwn(aliases, normalized) ? aliases[normalized] : undefined);
+  const canonical = canonicalTechnologyName(name ?? "");
   const accessibleLabel = label?.trim() || canonical || name?.trim() || "Ícone";
   const source = url?.trim() || (canonical === "Oracle" ? oracleLogo : undefined);
 

@@ -1,5 +1,15 @@
 # Validação E2E — atualizada em 28/11/2026
 
+## Conhecimentos: ordem aleatória e prevenção de duplicados — 28/11/2026
+
+- Deduplicação: **15/15 aprovados em 97,9s**, porta 4195, um worker; [relatório final](./.artifacts/knowledge-duplicates-4195/final-report.json). Inclui aliases, trim/caixa/acentos, ocultos, ícones sem nome, fallback legado, ID próprio, C++/C#, nomes distintos com símbolo compartilhado, duplicados antigos, consulta atualizada/erro/repetição, URL da imagem, propriedades herdadas e MIME inválido. Rodada anterior 14/14 aprovada antes de acrescentar o fallback legado.
+- Aleatoriedade/regressões: **9/9 aprovados em 135,6s**, porta 4194; [relatório](./.artifacts/random-order-verified-report.json). Fisher–Yates com sorteios controlados sem alterar a origem; componente efetivamente embaralhado; cópias idênticas, resize/menu estáveis, reload sem perdas, ocultos ausentes, admin na ordem de criação, faixa contínua até 2560px/movimento reduzido e catálogo em 375/1440px. Rodada preparatória 2/3: seletor de teste procurava “Fechar menu”, corrigido para o toggle existente.
+- Regressões de Conhecimentos: **7/7 aprovados**, porta 4196, [relatório](./.artifacts/knowledge-regression-report.json): edição com erro/repetição, categorias novas/legadas/vazias, upload/remoção por marca e visibilidade após salvar/reabrir/reload/público.
+- Total: **31 testes focados em três execuções finais**, não uma suíte integral. Auth/REST/storage simulados e rede externa bloqueada; HMR local isolado nos testes novos. Build final e compilação TypeScript dos testes aprovados; aviso de chunk >500kB preservado. Diagnósticos do editor sem erros.
+- Limites: bloqueio é preflight no painel, não transação/constraint contra escritas concorrentes ou API direta. Imagens identificadas pela URL, não por conteúdo binário. Sem migration nem exclusão de duplicados antigos. Push/publicação ainda por conferir.
+
+O CI do commit anterior `bd3ab0b` concluiu verify e Supabase Preview com sucesso; isso não comprova a alteração atual.
+
 ## Integração e tecnologias múltiplas — 28/11/2026
 
 Adicionada Categoria Integração no projeto e substituído o campo livre por seleção múltipla entre Conhecimentos cadastrados. Sem migration: nomes novos são serializados em JSON na coluna text existente, e o site formata essa representação; strings legadas são preservadas sem regravação se a seleção não mudar. Registros ocultos e somente com ícone também são opções. Tecnologias legadas continuam disponíveis até fechar o modal para permitir desfazer a desmarcação.
@@ -7,6 +17,8 @@ Adicionada Categoria Integração no projeto e substituído o campo livre por se
 Build e TypeScript dos testes aprovados, mantendo o aviso não bloqueante de tamanho do chunk. Quatro regressões de categorias/legado/logo de projeto aprovadas em uma execução de 36,9s (porta 4193). Sete cenários específicos de seleção múltipla em validação (porta 4192). A primeira fixture precisou colocar o ID duplicado após o original para tornar a ordem determinística; a rodada seguinte detectou o desaparecimento da opção legada ao desmarcar, corrigido mantendo a opção durante a edição. Capturas em 375/1440 px revisadas visualmente, com checkboxes nativos de 20px, sem campos altos vazios ou overflow horizontal. Não houve alteração no banco real.
 
 Rodada final concluída: **7/7 aprovados em 32,5s**, [project-technologies-verified-report.json](./.artifacts/project-technologies-verified-report.json). Inclui seleção/salvar/reabrir/reload/público em 375/1440px, valores legados preservados/removidos, possibilidade de desfazer a desmarcação, conhecimentos ocultos, duplicados e somente imagem, busca sem resultado, vazio, nomes com delimitadores e falha de gravação seguida de repetição. Total de 11 testes focados aprovados em duas execuções; publicação ainda em andamento.
+
+Publicado posteriormente no commit `bd3ab0b`: Vercel sucesso; manifesto do domínio e alias confirma build `1795879254 · bd3ab0b`, builtAt `2026-11-28T15:20:54.974Z`. Chromium real abriu `/admin`, confirmou o build e conferiu o asset JS servido contendo categoria Integração, seletor múltiplo e busca de conhecimentos. Sem login/gravação real; edição validada com mock. Supabase Preview aprovado; verify ainda em andamento nesta consulta.
 
 ## Bio pública e catálogo — 28/11/2026
 

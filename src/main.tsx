@@ -27,6 +27,7 @@ import { hasRecoveryCallback } from "./lib/authRecovery";
 import { TechnologyIcon } from "./components/TechnologyIcon";
 import { BuildVersion } from "./components/BuildVersion";
 import { formatProjectStack } from "./lib/projectTechnologies";
+import { shuffleItems } from "./lib/shuffle";
 
 type Project = {
   number: string;
@@ -288,7 +289,8 @@ function App() {
               number: String(index + 1).padStart(2, "0"),
             })) as Project[],
           );
-        if (toolsResult.data) setTools(toolsResult.data as Tool[]);
+        // Shuffle once per fetch, never while rendering the marquee's copies.
+        if (toolsResult.data) setTools(shuffleItems(toolsResult.data as Tool[]));
       },
     ).catch(() => setProfile(fallbackProfile));
   }, []);

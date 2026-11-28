@@ -16,7 +16,8 @@ O usuário precisou repetir os mesmos pedidos sem ver o resultado: seletores e c
 | Catálogo visual completo | Select de nomes e pequenas opções sobrepostas | Catálogo pesquisável com 69 opções, SVGs de marcas, Oracle local, grade responsiva e imagem personalizada |
 | Nome opcional e imagem substituível | URL enviada tinha prioridade mesmo após escolher outro ícone | Nome não obrigatório; seleção da biblioteca limpa a URL; botão para remover imagem |
 | Faixa infinita | Uma duplicação não cobria telas largas; distância/gaps inconsistentes | Grupos idênticos, medição por ResizeObserver e repetições suficientes para cobrir o viewport |
-| Ordem automática | Campo de ordem no modal e ordenação inconsistente | Campos removidos; listagem e consulta pública usam criação e ID como desempate |
+| Ordem dos conhecimentos | Campo de ordem no modal e ordenação inconsistente; pedido posterior de aleatoriedade no site | Admin mantém criação e ID; site embaralha uma vez por carregamento, compartilhando a mesma sequência entre as cópias da faixa |
+| Não adicionar conhecimentos repetidos | Cadastro aceitava nomes equivalentes e ícones sem nome já existentes | Reconsulta no salvar, normalização/aliases e identidade de ícone/URL, incluindo ocultos; bloqueio com erro sem fechar o rascunho. Sem exclusão dos duplicados anteriores |
 | Todos os modais fecharem | Editores de perfil simulavam modal por sombra CSS | Componente Modal único com X, fundo, Escape, identificação e contenção de foco |
 | Ícones junto dos campos | Inserção manual no DOM; correspondência de “link” interceptava LinkedIn | Labels React explícitos; Lucide para interface, SVGs Font Awesome para marcas sociais |
 | Ícones maiores e centralizados | Estilos conflitantes e dimensões pequenas | Campos com 22px, catálogo/logos com 32px, área de logo da listagem com 60px e redes públicas com 26px |

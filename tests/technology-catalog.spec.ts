@@ -73,7 +73,7 @@ const aliases: Record<string, string> = {
   'commons-lang3': 'Apache Commons', servlet: 'Java Servlet',
 };
 
-async function inspectIcons(scope: Locator, expectedNames: string[], labelOverride?: string) {
+async function inspectIcons(scope: Locator, expectedNames: string[], labelOverride?: string, unordered = false) {
   const actual = await scope.locator('.technology-icon').evaluateAll(icons => icons.map(icon => {
     const svg = icon.querySelector('svg');
     const path = icon.querySelector('path');
@@ -88,7 +88,9 @@ async function inspectIcons(scope: Locator, expectedNames: string[], labelOverri
       }),
     };
   }));
-  expect(actual.map(icon => icon.name)).toEqual(expectedNames.map(name => labelOverride ?? name));
+  const labels = actual.map(icon => icon.name);
+  const expectedLabels = expectedNames.map(name => labelOverride ?? name);
+  expect(unordered ? [...labels].sort() : labels).toEqual(unordered ? [...expectedLabels].sort() : expectedLabels);
   for (const [index, icon] of actual.entries()) {
     expect(icon.artwork, String(icon.name)).toBe(true);
     for (const surface of icon.surfaces) {
@@ -98,7 +100,7 @@ async function inspectIcons(scope: Locator, expectedNames: string[], labelOverri
       expect(surface.width).toBeCloseTo(32, 3);
       expect(surface.height).toBeCloseTo(32, 3);
     }
-    const brand = newBrands[expectedNames[index]];
+    const brand = newBrands[unordered ? icon.name ?? '' : expectedNames[index]];
     if (brand) {
       expect(icon.path, String(icon.name)).toBe(brand.path);
       expect(icon.fill, String(icon.name)).toBe(`#${brand.hex}`);
@@ -185,7 +187,7 @@ for (const width of [375, 1440]) {
     await dialog.screenshot({ path: testInfo.outputPath(`catalog-picker-${width}.png`) });
     await page.keyboard.press('Escape');
     await publicReady(page);
-    await inspectIcons(page.locator('.tools-sequence').first(), renderedNames);
+    await inspectIcons(page.locator('.tools-sequence').first(), renderedNames, undefined, true);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.locator('.tools-marquee').screenshot({ path: testInfo.outputPath(`catalog-marquee-${width}.png`) });
     expect(mock.calls.filter(call => !['GET', 'OPTIONS', 'POST'].includes(call.method))).toEqual([]);
