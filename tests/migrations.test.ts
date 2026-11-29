@@ -14,6 +14,8 @@ const engagements = "migrations/20261128000200_clients_experiences_order.sql";
 const experienceTotal = "migrations/20261128000300_public_experience_total.sql";
 const siteEditor = "migrations/20261128000400_site_editor.sql";
 const clientClick = "migrations/20261128000500_client_click_permission.sql";
+const education = "migrations/20261129000100_education_certificates.sql";
+const educationSectionOrder = ['apresentacao','conhecimentos','sobre','formacao','clientes','projetos','experiencias','processo','contato'];
 async function database() {
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(`
@@ -45,6 +47,7 @@ test("migrations têm versões únicas e sequência de dependências válida", a
     "20261128000300_public_experience_total.sql",
     "20261128000400_site_editor.sql",
     "20261128000500_client_click_permission.sql",
+    "20261129000100_education_certificates.sql",
   ]);
 });
 
@@ -306,6 +309,190 @@ test("clientes só permitem navegação por escolha explícita sem reescrever da
   } finally { await db.close(); }
 }, 30_000);
 
+test("formação: defaults, tipos, campos obrigatórios e limites são garantidos pelo banco", async () => {
+  const db = await database();
+  try {
+    const files = (await readdir(new URL("../supabase/migrations/", import.meta.url))).filter(file => file.endsWith('.sql')).sort();
+    for (const file of files) await db.exec(await sql('migrations/' + file));
+    expect((await db.query('select * from public.education')).rows).toEqual([]);
+    const columns = (await db.query(`select column_name, data_type, is_nullable from information_schema.columns
+      where table_schema='public' and table_name='education' order by ordinal_position`)).rows;
+    expect(columns).toEqual([
+      { column_name: 'id', data_type: 'uuid', is_nullable: 'NO' },
+      { column_name: 'kind', data_type: 'text', is_nullable: 'NO' },
+      { column_name: 'title', data_type: 'text', is_nullable: 'NO' },
+      { column_name: 'institution', data_type: 'text', is_nullable: 'NO' },
+      { column_name: 'description', data_type: 'text', is_nullable: 'NO' },
+      { column_name: 'year', data_type: 'integer', is_nullable: 'YES' },
+      { column_name: 'logo_url', data_type: 'text', is_nullable: 'NO' },
+      { column_name: 'certificate_url', data_type: 'text', is_nullable: 'NO' },
+      { column_name: 'is_published', data_type: 'boolean', is_nullable: 'NO' },
+      { column_name: 'created_at', data_type: 'timestamp with time zone', is_nullable: 'NO' },
+    ]);
+    const row = (await db.query<{ id: string; created_at: Date }>(
+      "insert into public.education(title,institution) values ('Título de teste','Instituição de teste') returning *",
+    )).rows[0];
+    expect(row).toEqual({ id: expect.any(String), kind: 'education', title: 'Título de teste', institution: 'Instituição de teste',
+      description: '', year: null, logo_url: '', certificate_url: '', is_published: true, created_at: expect.any(Date) });
+    expect(row.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect((await db.query('select created_at <= now() as valid from public.education')).rows).toEqual([{ valid: true }]);
+    await expect(db.query("insert into public.education(id,title,institution) values ($1,'Outro','Outra')", [row.id])).rejects.toMatchObject({ code: '23505' });
+    await expect(db.exec("insert into public.education(institution) values ('Instituição')")).rejects.toMatchObject({ code: '23502' });
+    await expect(db.exec("insert into public.education(title) values ('Título')")).rejects.toMatchObject({ code: '23502' });
+    for (const field of ['id','kind','title','institution','description','logo_url','certificate_url','is_published','created_at']) {
+      await expect(db.exec(`update public.education set ${field}=null`)).rejects.toMatchObject({ code: '23502' });
+    }
+    const invalid: [string, unknown][] = [
+      ['kind', ''], ['kind', 'degree'], ['kind', 'Education'],
+      ['title', ''], ['title', '   '], ['title', '\t\r\n'], ['title', 'á'.repeat(181)],
+      ['institution', ''], ['institution', '   '], ['institution', '\t\r\n'], ['institution', 'á'.repeat(181)],
+      ['description', '😀'.repeat(1201)], ['year', 1899], ['year', 2201],
+    ];
+    for (const field of ['logo_url','certificate_url']) {
+      for (const value of [' ', '/relative.pdf', '//example.test/file', 'ftp://example.test/file', 'javascript:alert(1)', 'data:image/png;base64,eA==',
+        ' https://example.test/file', 'prefixhttps://example.test/file', 'https://' + 'x'.repeat(2041)]) invalid.push([field, value]);
+    }
+    for (const [field, value] of invalid) {
+      await expect(db.query(`update public.education set ${field}=$1`, [value])).rejects.toMatchObject({ code: '23514' });
+    }
+    await expect(db.exec("update public.education set year='2020.5'")).rejects.toMatchObject({ code: '22P02' });
+    const maxUrl = 'https://' + 'x'.repeat(2040);
+    const boundaries = { title: 'á'.repeat(180), institution: 'á'.repeat(180), description: '😀'.repeat(1200), logo_url: maxUrl, certificate_url: maxUrl };
+    await db.query(`update public.education set kind='certification',title=$1,institution=$2,description=$3,
+      logo_url=$4,certificate_url=$5,year=1900,is_published=false`, Object.values(boundaries));
+    expect((await db.query('select kind,title,institution,description,logo_url,certificate_url,year,is_published from public.education')).rows)
+      .toEqual([{ kind: 'certification', ...boundaries, year: 1900, is_published: false }]);
+    await db.exec("update public.education set year=2200,logo_url='HTTP://example.test/logo.svg',certificate_url='HTTPS://example.test/certificate.pdf'");
+    expect((await db.query('select year,logo_url,certificate_url from public.education')).rows)
+      .toEqual([{ year: 2200, logo_url: 'HTTP://example.test/logo.svg', certificate_url: 'HTTPS://example.test/certificate.pdf' }]);
+    await db.exec("update public.education set year=null,description='',logo_url='',certificate_url=''");
+    expect((await db.query('select year,description,logo_url,certificate_url from public.education')).rows)
+      .toEqual([{ year: null, description: '', logo_url: '', certificate_url: '' }]);
+  } finally { await db.close(); }
+}, 30_000);
+
+test("formação: RLS e grants mínimos limitam leitura pública e CRUD aos administradores", async () => {
+  const db = await database();
+  try {
+    const files = (await readdir(new URL("../supabase/migrations/", import.meta.url))).filter(file => file.endsWith('.sql')).sort();
+    for (const file of files) await db.exec(await sql('migrations/' + file));
+    await db.exec(`grant usage on schema auth to anon, authenticated;
+      create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.user',true),'')::uuid $$;
+      insert into auth.users(id) values ('00000000-0000-4000-8000-000000000001'),('00000000-0000-4000-8000-000000000002');
+      insert into public.admin_users(user_id,email) values('00000000-0000-4000-8000-000000000001','admin@example.test');
+      insert into public.education(title,institution,is_published) values ('Publicado','Instituição de teste',true),('Privado','Instituição de teste',false);`);
+    const before = (await db.query('select * from public.education order by id')).rows;
+    expect((await db.query("select relrowsecurity from pg_class where oid='public.education'::regclass")).rows).toEqual([{ relrowsecurity: true }]);
+    expect((await db.query(`select grantee, privilege_type from information_schema.role_table_grants
+      where table_schema='public' and table_name='education' and grantee in ('PUBLIC','anon','authenticated')
+      order by grantee, privilege_type`)).rows).toEqual([
+      { grantee: 'anon', privilege_type: 'SELECT' },
+      { grantee: 'authenticated', privilege_type: 'DELETE' },
+      { grantee: 'authenticated', privilege_type: 'INSERT' },
+      { grantee: 'authenticated', privilege_type: 'SELECT' },
+      { grantee: 'authenticated', privilege_type: 'UPDATE' },
+    ]);
+    await db.exec('set role anon');
+    expect((await db.query('select title from public.education')).rows).toEqual([{ title: 'Publicado' }]);
+    expect((await db.query("select * from public.education where title='Privado'")).rows).toEqual([]);
+    for (const statement of ["insert into public.education(title,institution) values ('Indevido','Teste')",
+      "update public.education set title='Indevido'", 'delete from public.education', 'truncate public.education']) {
+      await expect(db.exec(statement)).rejects.toMatchObject({ code: '42501' });
+    }
+    await db.exec(`reset role; set role authenticated;
+      select set_config('test.user','00000000-0000-4000-8000-000000000002',false);`);
+    expect((await db.query('select title from public.education')).rows).toEqual([{ title: 'Publicado' }]);
+    expect((await db.query("select * from public.education where title='Privado'")).rows).toEqual([]);
+    for (const published of [true, false]) {
+      await expect(db.query("insert into public.education(title,institution,is_published) values ('Indevido','Teste',$1)", [published]))
+        .rejects.toMatchObject({ code: '42501' });
+    }
+    expect((await db.query("update public.education set title='Indevido',is_published=false returning id")).rows).toEqual([]);
+    expect((await db.query('delete from public.education returning id')).rows).toEqual([]);
+    await expect(db.exec('truncate public.education')).rejects.toMatchObject({ code: '42501' });
+    await db.exec('reset role');
+    expect((await db.query('select * from public.education order by id')).rows).toEqual(before);
+    await db.exec("set role authenticated; select set_config('test.user','00000000-0000-4000-8000-000000000001',false)");
+    expect((await db.query('select title from public.education order by title')).rows).toEqual([{ title: 'Privado' }, { title: 'Publicado' }]);
+    const created = (await db.query<{ id: string }>("insert into public.education(kind,title,institution,is_published) values ('certification','Admin criou','Teste',false) returning id")).rows;
+    expect(created).toHaveLength(1);
+    expect((await db.query("update public.education set title='Admin editou',is_published=true where id=$1 returning title,is_published", [created[0].id])).rows)
+      .toEqual([{ title: 'Admin editou', is_published: true }]);
+    await db.exec('reset role; set role anon');
+    expect((await db.query('select title from public.education order by title')).rows).toEqual([{ title: 'Admin editou' }, { title: 'Publicado' }]);
+    await db.exec('reset role; set role authenticated');
+    expect((await db.query("update public.education set is_published=false where id=$1 returning is_published", [created[0].id])).rows).toEqual([{ is_published: false }]);
+    expect((await db.query('delete from public.education where id=$1 returning id', [created[0].id])).rows).toEqual(created);
+    await expect(db.exec('truncate public.education')).rejects.toMatchObject({ code: '42501' });
+    // Removing authorization must take effect without replacing the authenticated session.
+    await db.exec("reset role; delete from public.admin_users; set role authenticated");
+    expect((await db.query('select title from public.education')).rows).toEqual([{ title: 'Publicado' }]);
+    await expect(db.exec("insert into public.education(title,institution) values ('Revogado','Teste')")).rejects.toMatchObject({ code: '42501' });
+    expect((await db.query("update public.education set is_published=true where title='Privado' returning id")).rows).toEqual([]);
+  } finally { await db.close(); }
+}, 30_000);
+
+test("formação: primeira aplicação e reaplicações preservam dados antigos, educação, ordens e storage", async () => {
+  const db = await database();
+  try {
+    const files = (await readdir(new URL("../supabase/migrations/", import.meta.url))).filter(file => file.endsWith('.sql')).sort();
+    for (const file of files.filter(file => !education.endsWith('/' + file))) await db.exec(await sql('migrations/' + file));
+    const oldOrder = ['apresentacao','conhecimentos','sobre','clientes','projetos','experiencias','processo','contato'];
+    const customOrder = ['contato','projetos','experiencias','sobre','conhecimentos','clientes','processo','apresentacao'];
+    const explicitOrder = ['formacao', ...customOrder];
+    await db.exec(`update public.site_profile set full_name='Perfil antigo';
+      update public.company_profile set legal_name='Empresa atual';
+      update public.developer_profile set full_name='Desenvolvedor atual';
+      update public.site_content set hero_title='Título atual',show_projects=false;
+      insert into public.site_content(id) values ('custom-order'),('explicit-order'),('short-order');
+      insert into public.projects(title,href,is_published) values ('Projeto de teste','https://example.test/project',false);
+      insert into public.tools(name,is_published) values ('Conhecimento de teste',false);
+      insert into public.clients(name,allow_click,is_published) values ('Cliente de teste',true,false);
+      insert into public.experiences(company,role,start_date,end_date,is_published) values ('Empresa de teste','Dev','2020-01-01','2021-01-01',false);
+      update public.site_content set projects_order=(select array_agg(id) from public.projects);
+      update public.site_content set sections_order=array['contato','sobre'] where id='short-order';
+      insert into storage.objects(bucket_id) values ('profile-assets');`);
+    await db.query("update public.site_content set sections_order=$1 where id='custom-order'", [customOrder]);
+    await db.query("update public.site_content set sections_order=$1 where id='explicit-order'", [explicitOrder]);
+    const tables = ['site_profile','company_profile','developer_profile','site_content','projects','tools','clients','experiences'];
+    const snapshot = async (names: string[]) => Promise.all(names.map(async name => (await db.query('select * from public.' + name + ' order by id')).rows));
+    const before = await snapshot(tables);
+    const storageSnapshot = async () => ({
+      buckets: (await db.query('select * from storage.buckets order by id')).rows,
+      objects: (await db.query('select * from storage.objects order by id')).rows,
+      policies: (await db.query("select * from pg_policies where schemaname='storage' order by tablename,policyname")).rows,
+      grants: (await db.query("select * from information_schema.role_table_grants where table_schema='storage' order by table_name,grantee,privilege_type")).rows,
+    });
+    const storageBefore = await storageSnapshot();
+    await db.exec(await sql(education));
+    expect(await snapshot(tables)).toEqual(before);
+    expect((await db.query('select * from public.education')).rows).toEqual([]);
+    expect((await db.query('select id,sections_order from public.site_content order by id')).rows).toEqual([
+      { id: 'custom-order', sections_order: customOrder }, { id: 'explicit-order', sections_order: explicitOrder },
+      { id: 'main', sections_order: oldOrder }, { id: 'short-order', sections_order: ['contato','sobre'] },
+    ]);
+    expect(await storageSnapshot()).toEqual(storageBefore);
+    await db.exec(`insert into public.education(kind,title,institution,description,year,logo_url,certificate_url,is_published,created_at) values
+      ('education','Formação de teste','Instituição de teste','Descrição salva',2020,'https://example.test/logo.svg','https://example.test/certificate.pdf',false,'2020-01-02T03:04:05Z'),
+      ('certification','Certificação de teste','Instituição de teste','',null,'','',true,'2021-01-02T03:04:05Z');
+      insert into public.site_content(id) values ('future-default');`);
+    expect((await db.query("select sections_order from public.site_content where id='future-default'")).rows).toEqual([{ sections_order: educationSectionOrder }]);
+    const withEducation = [...tables, 'education'];
+    const saved = await snapshot(withEducation);
+    const policiesBefore = (await db.query('select * from pg_policies order by schemaname,tablename,policyname')).rows;
+    // Check both the new migration alone and the entire ordered history twice.
+    for (let run = 0; run < 4; run++) {
+      if (run < 2) await db.exec(await sql(education));
+      else for (const file of files) await db.exec(await sql('migrations/' + file));
+      expect(await snapshot(withEducation)).toEqual(saved);
+      expect(await storageSnapshot()).toEqual(storageBefore);
+      expect((await db.query('select * from pg_policies order by schemaname,tablename,policyname')).rows).toEqual(policiesBefore);
+    }
+    await db.exec("insert into public.site_content(id) values ('after-reapply')");
+    expect((await db.query("select sections_order from public.site_content where id='after-reapply'")).rows).toEqual([{ sections_order: educationSectionOrder }]);
+  } finally { await db.close(); }
+}, 30_000);
+
 test("Preview vazio inicializa só pelas migrations, na ordem real, sem depender de schema.sql manual", async () => {
   const db = await database();
   try {
@@ -316,13 +503,16 @@ test("Preview vazio inicializa só pelas migrations, na ordem real, sem depender
       await db.exec(await sql("migrations/" + file));
       await db.query("insert into supabase_migrations.schema_migrations(version) values ($1)", [file.split("_")[0]]);
     }
-    expect((await db.query("select version from supabase_migrations.schema_migrations")).rows).toHaveLength(11);
+    expect((await db.query("select version from supabase_migrations.schema_migrations")).rows).toHaveLength(12);
+    // main predates the new default; migrations must not rewrite its saved eight IDs.
     expect((await db.query("select projects_order,sections_order from site_content where id='main'")).rows).toEqual([{ projects_order: [], sections_order: ['apresentacao','conhecimentos','sobre','clientes','projetos','experiencias','processo','contato'] }]);
     expect((await db.query("select * from clients")).rows).toEqual([]);
     expect((await db.query("select * from experiences")).rows).toEqual([]);
+    expect((await db.query("select * from education")).rows).toEqual([]);
     expect((await db.query("select page_title, projects_layout from site_content where id='main'")).rows).toEqual([{ page_title: 'Eliseu Guimarães — Engenheiro de Software', projects_layout: 'list' }]);
     expect((await db.query("select show_projects from site_content where id='main'")).rows).toEqual([{ show_projects: true }]);
     await db.exec("insert into site_content(id) values ('default-check')");
+    expect((await db.query("select sections_order from site_content where id='default-check'")).rows).toEqual([{ sections_order: educationSectionOrder }]);
     expect((await db.query("select show_projects from site_content where id='default-check'")).rows).toEqual([{ show_projects: true }]);
     expect((await db.query("select projects_layout from site_content where id='default-check'")).rows).toEqual([{ projects_layout: 'list' }]);
     await expect(db.exec("update site_content set projects_layout='invalid' where id='default-check'")).rejects.toThrow();

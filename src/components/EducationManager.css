@@ -1,0 +1,33 @@
+.education-manager { min-width: 0; }
+.education-manager.admin-panel { padding: 20px; }
+.education-manager .panel-heading h2 { font-size: clamp(22px, 2.5vw, 28px); }
+.education-manager .panel-description { margin: 12px 0 0; }
+.education-manager .panel-heading > button,
+.education-manager .education-actions > button { min-width: 44px; min-height: 44px; }
+.education-manager .education-actions { width: auto; max-width: 100%; flex-wrap: wrap; margin-left: auto; }
+.education-manager .education-admin-list { list-style: none; margin: 16px 0 0; padding: 0; }
+.education-manager .education-admin-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #e4e7ec; }
+.education-manager .education-admin-leading { display: flex; align-items: center; gap: 12px; min-width: min(100%, 200px); flex: 1; }
+.education-manager .education-admin-logo { display: flex; align-items: center; justify-content: center; flex: 0 0 52px; width: 52px; height: 52px; background: transparent; color: #0055f0; }
+.education-manager .education-admin-logo > img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
+.education-manager .education-admin-logo > svg { width: 28px; height: 28px; }
+.education-manager .education-admin-copy { min-width: 0; overflow-wrap: anywhere; }
+.education-manager .education-admin-copy strong { display: block; font-size: 14px; line-height: 1.4; }
+.education-manager .education-admin-copy > span { display: block; margin-top: 2px; font-size: 13px; line-height: 1.5; }
+.education-manager .education-admin-copy small { display: block; color: #667085; margin-top: 2px; font-size: 12px; line-height: 1.5; }
+.education-manager .education-load-error { overflow-wrap: anywhere; color: #626b78; font-size: 14px; line-height: 1.6; }
+.education-form { min-width: 0; }
+.education-form .image-upload > img { object-fit: contain; background: transparent; }
+.education-form .education-upload-help { margin: -8px 0 0; color: #626b78; font-size: 13px; line-height: 1.6; }
+.education-form .education-file-warning { padding: 12px; margin: 0; border: 1px solid #b9cff8; border-radius: 8px; background: #f2f6ff; color: #344054; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.education-form .education-certificate-upload { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-width: 0; }
+.education-form .education-certificate-upload > a { display: inline-flex; align-items: center; min-height: 44px; color: #0055f0; overflow-wrap: anywhere; }
+.education-form .education-certificate-upload .file-button { min-height: 44px; max-width: 100%; }
+.education-form .education-certificate-upload input { max-width: 100%; }
+.education-form .education-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+@media (max-width: 600px) {
+  .education-manager.admin-panel { padding: 16px; }
+  .education-manager .education-admin-item { align-items: stretch; flex-direction: column; gap: 8px; }
+  .education-manager .education-actions { align-self: flex-end; }
+  .education-form .education-form-actions > button { flex: 1 1 auto; }
+}

@@ -146,13 +146,13 @@ for (const mode of ['empty', 'hidden', 'null', 'invalid'] as const) {
 test('ProcessSection recebe id no main e respeita ordem salva no DOM e menu sem kicker', async ({ page, mock }) => {
   mock.tables.site_content[0].sections_order = ['processo', ...defaultSectionOrder.filter(id => id !== 'processo')];
   await publicReady(page);
-  const visibleOrder = (mock.tables.site_content[0].sections_order as string[]).filter(id => !['clientes', 'experiencias'].includes(id));
+  const visibleOrder = (mock.tables.site_content[0].sections_order as string[]).filter(id => !['formacao', 'clientes', 'experiencias'].includes(id));
   expect(await page.locator('main > [id]').evaluateAll(elements => elements.map(element => element.id))).toEqual(visibleOrder);
   await expect(page.locator('#processo .process-kicker, #processo .section-kicker')).toHaveCount(0);
   expect(await page.locator('.nav-links a').evaluateAll(elements => elements.map(element => element.getAttribute('href')))).toEqual(visibleOrder.filter(id => !['apresentacao', 'conhecimentos'].includes(id)).map(id => `#${id}`));
   mock.tables.site_content[0].sections_order = ['contato', ...defaultSectionOrder.filter(id => id !== 'contato')];
   await page.reload();
-  const after = (mock.tables.site_content[0].sections_order as string[]).filter(id => !['clientes', 'experiencias'].includes(id));
+  const after = (mock.tables.site_content[0].sections_order as string[]).filter(id => !['formacao', 'clientes', 'experiencias'].includes(id));
   await expect.poll(() => page.locator('main > [id]').evaluateAll(elements => elements.map(element => element.id))).toEqual(after);
   await expect(page.locator('#processo')).toHaveCount(1);
   await expect(page.locator('#processo .process-kicker, #processo .section-kicker')).toHaveCount(0);

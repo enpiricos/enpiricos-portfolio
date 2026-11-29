@@ -1,0 +1,26 @@
+.education-section.page-section { border-bottom: 1px solid #e5e5e5; grid-template-columns: minmax(0, 1fr); padding-block: 88px; }
+.education-content { min-width: 0; }
+.education-heading h2 { font-size: clamp(32px, 4.5vw, 56px); line-height: 1.06; overflow-wrap: anywhere; }
+.education-heading > p { color: #626262; font-size: 16px; line-height: 1.6; margin: 18px 0 0; max-width: 620px; }
+.education-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); list-style: none; margin: 34px 0 0; padding: 0; }
+.education-card { background: #fff; border: 1px solid #e0e4ec; display: flex; flex-direction: column; min-width: 0; padding: 26px; }
+.education-card-top { align-items: flex-start; display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; margin-bottom: 22px; }
+.education-emblem { align-items: center; display: flex; flex: 0 1 140px; height: 88px; justify-content: flex-start; min-width: 0; }
+.education-emblem img { display: block; height: 100%; max-width: 100%; object-fit: contain; object-position: left center; width: 100%; }
+.education-emblem > svg { color: #626b78; height: 38px; width: 38px; }
+.education-kind { color: #626b78; font: 11px/1.5 'DM Mono', monospace; overflow-wrap: anywhere; }
+.education-card h3 { font-size: 25px; line-height: 1.16; overflow-wrap: anywhere; }
+.education-institution { color: #414955; font-size: 15px; line-height: 1.5; margin: 10px 0 0; overflow-wrap: anywhere; }
+.education-year { color: #626b78; font: 12px/1.5 'DM Mono', monospace; margin-top: 10px; }
+.education-description { color: #626262; font-size: 14px; line-height: 1.6; margin: 18px 0 0; overflow-wrap: anywhere; white-space: pre-line; }
+.education-certificate { align-items: center; align-self: flex-start; color: #0055f0; display: inline-flex; font-size: 14px; gap: 8px; margin-top: auto; min-height: 44px; padding-top: 20px; overflow-wrap: anywhere; }
+.education-certificate svg { flex: none; }
+.education-certificate:hover { text-decoration: underline; text-underline-offset: 4px; }
+.education-certificate:focus-visible { outline: 3px solid #0055f0; outline-offset: 4px; }
+@media (max-width: 780px) {
+  .education-section.page-section { padding-block: 64px; }
+  .education-grid { gap: 14px; margin-top: 28px; }
+  .education-card { padding: 22px; }
+  .education-emblem { flex-basis: 116px; height: 72px; }
+  .education-card h3 { font-size: 23px; }
+}

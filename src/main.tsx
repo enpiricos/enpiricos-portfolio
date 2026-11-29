@@ -32,6 +32,8 @@ import { ClientsSection, type Client } from "./components/ClientsSection";
 import { ExperienceSection, type Experience } from "./components/ExperienceSection";
 import { ProcessSection } from "./components/ProcessSection";
 import { ContactBrief } from "./components/ContactBrief";
+import { EducationSection } from "./components/EducationSection";
+import { isEducation, type Education } from "./lib/education";
 import { orderProjects, type SiteOrder } from "./lib/siteOrder";
 import { experienceInterval } from "./lib/experienceDuration";
 import { shuffleItems } from "./lib/shuffle";
@@ -226,6 +228,7 @@ function App({ projectLayout, order, editor }: { projectLayout: ProjectLayout; o
   const [projects, setProjects] = useState<Project[]>([]);
   const [tools, setTools] = useState<Tool[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
+  const [education, setEducation] = useState<Education[]>([]);
   const [experiences, setExperiences] = useState<Experience[]>([]);
   const [experienceTotalDays, setExperienceTotalDays] = useState<number | null>(null);
   const [milestones, setMilestones] = useState<ReturnType<typeof resolveExperienceMilestones>>([]);
@@ -244,6 +247,9 @@ function App({ projectLayout, order, editor }: { projectLayout: ProjectLayout; o
       .then(({ data, error }) => setProcessSteps(!error && data ? resolveProcessSteps(data.process_steps) : defaultProcessSteps))
       .catch(() => setProcessSteps(defaultProcessSteps));
     // Optional new tables fail closed without interrupting existing sections.
+    void Promise.resolve(supabase.from("education").select("id,kind,title,institution,description,year,logo_url,certificate_url,is_published,created_at")
+      .eq("is_published", true).order("created_at").order("id"))
+      .then(({ data, error }) => { if (!error && Array.isArray(data)) setEducation(data.filter(isEducation).filter(item => item.is_published)); }).catch(() => {});
     void (async () => {
       const result = await supabase!.from("clients").select("id,name,description,website,logo_url,is_published,allow_click,sort_order,created_at").eq("is_published", true).order("created_at").order("id");
       if (!result.error && result.data) setClients(result.data as Client[]);
@@ -344,6 +350,7 @@ function App({ projectLayout, order, editor }: { projectLayout: ProjectLayout; o
   const state =
     stateNames[company.state.trim().toUpperCase()] || company.state.trim();
   const visibleSections = order.sections_order.filter(id => !["apresentacao", "conhecimentos"].includes(id)
+    && (id !== "formacao" || education.length > 0)
     && (id !== "projetos" || profile.show_projects)
     && (id !== "clientes" || clients.length > 0)
     && (id !== "experiencias" || (experienceTotalDays ?? 0) > 0 || milestones.length > 0 || experiences.some(item => item.is_published && experienceInterval(item))));
@@ -363,7 +370,7 @@ function App({ projectLayout, order, editor }: { projectLayout: ProjectLayout; o
         </button>
         <nav className={menuOpen ? "nav-links open" : "nav-links"}>
           {visibleSections.map(id => <a key={id} className={id === "contato" ? "nav-cta" : undefined} href={`#${id}`} onClick={closeMenu}>
-            {({ sobre: "Sobre", projetos: "Projetos", processo: "Processo", clientes: "Clientes", experiencias: "Experiências", contato: "Vamos conversar" } as Record<string, string>)[id]}
+            {({ sobre: "Sobre", formacao: "Formação", projetos: "Projetos", processo: "Processo", clientes: "Clientes", experiencias: "Experiências", contato: "Vamos conversar" } as Record<string, string>)[id]}
             {id === "contato" && <ArrowUpRight size={16} />}
           </a>)}
         </nav>
@@ -448,6 +455,7 @@ function App({ projectLayout, order, editor }: { projectLayout: ProjectLayout; o
             )}
           </div>
         </section>
+        <EducationSection id="formacao" education={education} />
         <ClientsSection id="clientes" clients={clients} />
         {profile.show_projects && (
           <section id="projetos" className="projects page-section">

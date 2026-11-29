@@ -1,5 +1,5 @@
 export const sectionLabels = {
-  apresentacao: "Apresentação", conhecimentos: "Conhecimentos", sobre: "Sobre",
+  apresentacao: "Apresentação", conhecimentos: "Conhecimentos", sobre: "Sobre", formacao: "Formação",
   clientes: "Clientes", projetos: "Projetos", experiencias: "Experiências",
   processo: "Processo", contato: "Contato",
 } as const;
@@ -12,8 +12,15 @@ function uniqueStrings(value: unknown): string[] {
 }
 export function resolveSiteOrder(value?: Record<string, unknown> | null): SiteOrder {
   const known = uniqueStrings(value?.sections_order).filter((id): id is SectionId => Object.hasOwn(sectionLabels, id));
+  const sections = [...known, ...defaultSectionOrder.filter(id => !known.includes(id))];
+  // Existing saved orders predate this section. Insert it after About without
+  // moving any of the other sections or writing the normalized order back.
+  if (!known.includes("formacao")) {
+    sections.splice(sections.indexOf("formacao"), 1);
+    sections.splice(sections.indexOf("sobre") + 1, 0, "formacao");
+  }
   return {
-    sections_order: [...known, ...defaultSectionOrder.filter(id => !known.includes(id))],
+    sections_order: sections,
     projects_order: uniqueStrings(value?.projects_order),
   };
 }

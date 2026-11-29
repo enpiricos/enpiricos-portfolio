@@ -36,7 +36,7 @@ function parsePgArray(value: string): (string | null)[] | null {
   }
   return null;
 }
-export type Table = 'admin_users' | 'company_profile' | 'developer_profile' | 'site_content' | 'projects' | 'tools' | 'clients' | 'experiences';
+export type Table = 'admin_users' | 'company_profile' | 'developer_profile' | 'site_content' | 'projects' | 'tools' | 'clients' | 'experiences' | 'education';
 type Call = { method: string; path: string; query: string; body: unknown; authorization: string | null };
 type Failure = { table: Table; method: string; message: string };
 type AuthEndpoint = 'recover' | 'user';
@@ -67,6 +67,7 @@ export type RecoveryLink = { url: string; accessToken: string; refreshToken: str
 
 function seed(): Record<Table, Row[]> {
   return {
+    education: [],
     clients: [],
     experiences: [],
     admin_users: [{ user_id: user.id }],
@@ -137,7 +138,8 @@ export class SupabaseMock {
     });
     await context.routeWebSocket('**/*', ws => {
       const url = new URL(ws.url());
-      if (url.hostname === '127.0.0.1' && url.port === new URL(baseURL).port) ws.connectToServer();
+      // E2E runs use a frozen application; never attach a live Vite HMR socket.
+      if (url.hostname === '127.0.0.1' && url.port === new URL(baseURL).port) ws.close();
       else { this.unexpected.push(`WebSocket ${url.href}`); ws.close(); }
     });
     // Every page, including reloads and popups, starts without real stored tokens.
@@ -293,7 +295,9 @@ export class SupabaseMock {
           const existing = req.headers().prefer?.includes('resolution=merge-duplicates')
             ? this.tables[table].find(row => row.id === payload.id) : undefined;
           if (existing) { Object.assign(existing, payload); return existing; }
-          const row = { ...(table === 'clients' ? { allow_click: false } : {}), id: `e2e-${++this.sequence}`, created_at: new Date().toISOString(), ...payload };
+          const row = { ...(table === 'clients' ? { allow_click: false } : {}),
+            ...(table === 'education' ? { kind: 'education', description: '', year: null, logo_url: '', certificate_url: '', is_published: true } : {}),
+            id: `e2e-${++this.sequence}`, created_at: new Date().toISOString(), ...payload };
           this.tables[table].push(row);
           return row;
         });

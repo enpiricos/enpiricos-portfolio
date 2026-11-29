@@ -8,7 +8,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 
 test('ordem normaliza seções/IDs sem duplicar, mutar ou perder elementos novos', () => {
   expect(resolveSiteOrder({ sections_order: ['contato', 'sobre', 'contato', '__proto__', 'inexistente'], projects_order: ['b', 'b', null, 'a'] })).toEqual({
-    sections_order: ['contato', 'sobre', ...defaultSectionOrder.filter(id => !['contato', 'sobre'].includes(id))], projects_order: ['b', 'a'],
+    sections_order: ['contato', 'sobre', 'formacao', ...defaultSectionOrder.filter(id => !['contato', 'sobre', 'formacao'].includes(id))], projects_order: ['b', 'a'],
   });
   expect(resolveSiteOrder()).toEqual({ sections_order: defaultSectionOrder, projects_order: [] });
   const projects = Object.freeze([{ id: 'a' }, { id: 'b' }, { id: 'new' }]);
@@ -138,9 +138,10 @@ test('seções: rascunho, erro/repetição, reload e ordem real do DOM/navegaç�
   await expect.poll(() => mock.tables.site_content[0].sections_order).toEqual(draft);
   await page.reload();
   await page.getByRole('button', { name: 'Seções do site', exact: true }).click();
-  await expect(page.getByRole('list', { name: 'Ordem das seções', exact: true }).getByRole('listitem').nth(5)).toContainText('Contato');
+  await expect(page.getByRole('list', { name: 'Ordem das seções', exact: true }).getByRole('listitem').nth(draft.indexOf('contato'))).toContainText('Contato');
+  await expect(page.getByRole('button', { name: 'Arrastar Formação', exact: true })).toBeEnabled();
   await publicReady(page);
-  const visible = draft.filter(id => !['clientes', 'experiencias'].includes(id));
+  const visible = draft.filter(id => !['formacao', 'clientes', 'experiencias'].includes(id));
   expect(await page.locator('main > [id]').evaluateAll(elements => elements.map(element => element.id))).toEqual(visible);
   expect(await page.locator('.nav-links a').evaluateAll(elements => elements.map(element => element.getAttribute('href')))).toEqual(visible.filter(id => !['apresentacao', 'conhecimentos'].includes(id)).map(id => `#${id}`));
 });

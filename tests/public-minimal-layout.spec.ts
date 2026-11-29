@@ -180,7 +180,8 @@ for (const [width, layout] of [[375, 'list'], [1440, 'grid']] as const) {
     await expect(page.locator('.project-card h3')).toHaveText(['Projeto de integrações', 'Projeto E2E', 'Projeto de automação']);
     expect(mock.tables.site_content[0]).toEqual(beforeSort);
     const sections = [...defaultSectionOrder];
-    [sections[6], sections[7]] = [sections[7], sections[6]];
+    const contactIndex = sections.indexOf('contato');
+    [sections[contactIndex - 1], sections[contactIndex]] = [sections[contactIndex], sections[contactIndex - 1]];
     const projects = ['project-2', 'hidden', 'project-1', 'project-3'];
     await expect(save).toBeEnabled();
     await save.click();

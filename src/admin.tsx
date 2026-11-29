@@ -22,6 +22,7 @@ import {
   ExternalLink,
   FileText,
   FolderKanban,
+  GraduationCap,
   Globe,
   Hash,
   ImagePlus,
@@ -60,6 +61,7 @@ import { findKnowledgeDuplicate } from "./lib/knowledgeDuplicates";
 import { defaultPresentation, publishPresentation, resolvePresentation, type ProjectLayout } from "./lib/sitePresentation";
 import { defaultSectionOrder, orderProjects, resolveSiteOrder, sectionLabels, type SiteOrder, type SectionId } from "./lib/siteOrder";
 import { ClientManager } from "./components/ClientManager";
+import { EducationManager } from "./components/EducationManager";
 import { ExperienceManager } from "./components/ExperienceManager";
 import { ProcessManager } from "./components/ProcessManager";
 import { SortableList } from "./components/SortableList";
@@ -143,7 +145,7 @@ type Content = {
   contact_text: string;
 };
 type EditorTab = "projects" | "company" | "developer" | "content" | "tools";
-type Tab = EditorTab | "clients" | "experiences" | "sections" | "processes";
+type Tab = EditorTab | "clients" | "experiences" | "education" | "sections" | "processes";
 
 function AdminItemCollection({ items, sortable, disabled, onReorder, children }: {
   items: (Project | Tool)[]; sortable: boolean; disabled: boolean;
@@ -237,6 +239,7 @@ const tabs = [
   { id: "projects", label: "Projetos", Icon: FolderKanban },
   { id: "clients", label: "Clientes", Icon: Users },
   { id: "experiences", label: "Experiências", Icon: BriefcaseBusiness },
+  { id: "education", label: "Formação", Icon: GraduationCap },
   { id: "processes", label: "Processos", Icon: Layers },
   { id: "sections", label: "Seções do site", Icon: ListOrdered },
   { id: "company", label: "Empresa", Icon: Building2 },
@@ -1417,6 +1420,7 @@ export default function AdminApp() {
         ) : (
           <>
             {tab === "clients" && <ClientManager ui={ui} notify={notify} />}
+            {tab === "education" && <EducationManager ui={ui} notify={notify} />}
             {tab === "experiences" && <ExperienceManager ui={ui} notify={notify} />}
             {processVisited && <div hidden={tab !== "processes"}><ProcessManager ui={ui} notify={notify} /></div>}
             {tab === "sections" && <section className="admin-panel">

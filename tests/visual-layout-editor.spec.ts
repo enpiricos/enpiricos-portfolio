@@ -167,6 +167,8 @@ for (const width of [375, 1440]) {
     const beforeContent = structuredClone(mock.tables.site_content[0]);
     const beforeProjects = structuredClone(mock.tables.projects);
     await openEditor(page);
+    await expect(page.getByRole('list', { name: 'Ordem visual das seções', exact: true }).locator(':scope > li')).toHaveCount(9);
+    await expect(handle(page, 'formacao')).toBeEnabled();
     const navigations: string[] = [];
     page.on('framenavigated', frame => { if (frame === page.mainFrame()) navigations.push(frame.url()); });
     await moveUp(handle(page, 'project-2'));
@@ -175,14 +177,16 @@ for (const width of [375, 1440]) {
     expect(mock.tables.site_content[0]).toEqual(beforeContent);
     await expect(saveButton(page)).toBeEnabled();
     const sections = [...defaultSectionOrder];
-    [sections[6], sections[7]] = [sections[7], sections[6]];
+    const contactIndex = sections.indexOf('contato');
+    [sections[contactIndex - 1], sections[contactIndex]] = [sections[contactIndex], sections[contactIndex - 1]];
     await saveButton(page).click();
     await expect(saveButton(page)).toBeDisabled();
     await expect(toolbar(page)).toContainText('Ordem salva');
     expect(writes(mock)).toHaveLength(1);
     expect(writes(mock)[0].body).toEqual({ sections_order: sections, projects_order: ['project-2', 'hidden-a', 'project-1', 'hidden-b', 'project-3'] });
     const filters = new URLSearchParams(writes(mock)[0].query);
-    expect(filters.get('sections_order')).toBe(`eq.{${defaultSectionOrder.map(id => JSON.stringify(id)).join(',')}}`);
+    expect(beforeContent.sections_order).toHaveLength(8); // Raw rollout seed; the editor normalizes nine IDs without an automatic write.
+    expect(filters.get('sections_order')).toBe(`eq.{${(beforeContent.sections_order as string[]).map(id => JSON.stringify(id)).join(',')}}`);
     expect(filters.get('projects_order')).toBe('eq.{"project-1","hidden-a","project-2","hidden-b","project-3"}');
     expect(mock.tables.projects).toEqual(beforeProjects);
     const contentWithoutOrders = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).filter(([key]) => !['sections_order', 'projects_order'].includes(key)));
