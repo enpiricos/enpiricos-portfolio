@@ -1,0 +1,9 @@
+.project-groups { display: grid; gap: 48px; min-width: 0; }
+.project-group { min-width: 0; }
+.project-group-heading { align-items: baseline; border-top: 1px solid #d6dae2; display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; margin-bottom: 22px; padding-top: 22px; }
+.project-group-heading h2 { color: #171717; font-size: clamp(23px, 2.5vw, 30px); font-weight: 700; letter-spacing: -.035em; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+.project-group-heading > span { color: #656565; flex: none; font: 11px 'DM Mono', monospace; }
+@media (max-width: 600px) {
+  .project-groups { gap: 36px; }
+  .project-group-heading { align-items: flex-start; flex-direction: column; gap: 8px; }
+}

@@ -10,6 +10,7 @@ export type PublicProject = {
   number: string;
   title: string;
   eyebrow: string;
+  project_group?: string;
   description: string;
   stack: string;
   href: string;

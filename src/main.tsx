@@ -24,7 +24,8 @@ import { supabase } from "./lib/supabase";
 import { hasRecoveryCallback } from "./lib/authRecovery";
 import { TechnologyIcon } from "./components/TechnologyIcon";
 import { BuildVersion } from "./components/BuildVersion";
-import { ProjectCollection, type PublicProject } from "./components/ProjectCollection";
+import type { PublicProject } from "./components/ProjectCollection";
+import { ProjectGroups } from "./components/ProjectGroups";
 import { SitePresentation } from "./components/SitePresentation";
 import type { ProjectLayout } from "./lib/sitePresentation";
 import { OrderedSections } from "./components/OrderedSections";
@@ -280,14 +281,16 @@ function App({ projectLayout, order, editor }: { projectLayout: ProjectLayout; o
         )
         .eq("id", "main")
         .maybeSingle(),
-      supabase
-        .from("projects")
-        .select(
-          "id, title, eyebrow, description, stack, href, logo_url, tone, sort_order",
-        )
-        .eq("is_published", true)
-        .order("created_at", { ascending: true })
-        .order("id", { ascending: true }),
+      (async () => {
+        const columns = "id, title, eyebrow, description, stack, href, logo_url, tone, sort_order";
+        const query = (fields: string) => supabase!.from("projects").select(fields)
+          .eq("is_published", true).order("created_at", { ascending: true }).order("id", { ascending: true });
+        const result = await query(columns + ", project_group");
+        // Keep existing projects available during a rolling schema deployment.
+        if (result.error && ["42703", "PGRST204"].includes(result.error.code)
+          && result.error.message.includes("project_group")) return query(columns);
+        return result;
+      })(),
       supabase
         .from("tools")
         .select("id, name, category, icon, icon_name, icon_url, sort_order")
@@ -314,7 +317,7 @@ function App({ projectLayout, order, editor }: { projectLayout: ProjectLayout; o
           });
         if (projectResult.data)
           setProjects(
-            projectResult.data.map((item, index) => ({
+            (projectResult.data as unknown as Project[]).map((item, index) => ({
               ...item,
               number: String(index + 1).padStart(2, "0"),
             })) as Project[],
@@ -467,7 +470,7 @@ function App({ projectLayout, order, editor }: { projectLayout: ProjectLayout; o
                 </h2>
                 <p>Alguns projetos que mostram como penso, construo e entrego.</p>
               </div>
-              <ProjectCollection projects={orderProjects(projects, order.projects_order).map((project, index) => ({ ...project, number: String(index + 1).padStart(2, "0") }))} layout={projectLayout} knowledge={tools} onReorder={editor ? items => editor.reorderProjects(items.flatMap(item => item.id ? [item.id] : [])) : undefined} sortingDisabled={editor?.disabled} />
+              <ProjectGroups projects={orderProjects(projects, order.projects_order).map((project, index) => ({ ...project, number: String(index + 1).padStart(2, "0") }))} layout={projectLayout} knowledge={tools} onReorder={editor ? items => editor.reorderProjects(items.flatMap(item => item.id ? [item.id] : [])) : undefined} sortingDisabled={editor?.disabled} />
             </div>
           </section>
         )}

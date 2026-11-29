@@ -15,6 +15,7 @@ const experienceTotal = "migrations/20261128000300_public_experience_total.sql";
 const siteEditor = "migrations/20261128000400_site_editor.sql";
 const clientClick = "migrations/20261128000500_client_click_permission.sql";
 const education = "migrations/20261129000100_education_certificates.sql";
+const projectGroups = "migrations/20261129000200_project_groups.sql";
 const educationSectionOrder = ['apresentacao','conhecimentos','sobre','formacao','clientes','projetos','experiencias','processo','contato'];
 async function database() {
   const db = new PGlite({ extensions: { pgcrypto } });
@@ -29,6 +30,26 @@ async function database() {
   `);
   return db;
 }
+
+test("grupos preservam projetos existentes, são reexecutáveis e aceitam apenas os dois tipos", async () => {
+  const db = await database();
+  try {
+    await db.exec(await sql("schema.sql"));
+    await db.exec("insert into projects(title,eyebrow,description,stack,href,is_published) values ('Projeto preservado','Web','Descrição original','Python','',false)");
+    const before = (await db.query("select * from projects")).rows;
+    await db.exec(await sql(projectGroups));
+    expect((await db.query("select project_group from projects")).rows).toEqual(before.map(() => ({ project_group: "professional" })));
+    await db.exec("update projects set project_group='academic'");
+    await db.exec(await sql(projectGroups));
+    const rows = (await db.query("select * from projects")).rows;
+    const content = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== "updated_at"));
+    expect(rows.map(content)).toEqual(before.map(row => ({ ...content(row), project_group: "academic" })));
+    await expect(db.exec("update projects set project_group='other'")).rejects.toThrow();
+    await expect(db.exec("update projects set project_group=null")).rejects.toThrow();
+    await db.exec("insert into projects(title) values ('Novo produto')");
+    expect((await db.query("select project_group from projects where title='Novo produto'")).rows).toEqual([{ project_group: "professional" }]);
+  } finally { await db.close(); }
+}, 30_000);
 
 test("migrations têm versões únicas e sequência de dependências válida", async () => {
   const files = (await readdir(new URL("../supabase/migrations/", import.meta.url)))
@@ -48,6 +69,7 @@ test("migrations têm versões únicas e sequência de dependências válida", a
     "20261128000400_site_editor.sql",
     "20261128000500_client_click_permission.sql",
     "20261129000100_education_certificates.sql",
+    "20261129000200_project_groups.sql",
   ]);
 });
 
@@ -503,7 +525,7 @@ test("Preview vazio inicializa só pelas migrations, na ordem real, sem depender
       await db.exec(await sql("migrations/" + file));
       await db.query("insert into supabase_migrations.schema_migrations(version) values ($1)", [file.split("_")[0]]);
     }
-    expect((await db.query("select version from supabase_migrations.schema_migrations")).rows).toHaveLength(12);
+    expect((await db.query("select version from supabase_migrations.schema_migrations")).rows).toHaveLength(13);
     // main predates the new default; migrations must not rewrite its saved eight IDs.
     expect((await db.query("select projects_order,sections_order from site_content where id='main'")).rows).toEqual([{ projects_order: [], sections_order: ['apresentacao','conhecimentos','sobre','clientes','projetos','experiencias','processo','contato'] }]);
     expect((await db.query("select * from clients")).rows).toEqual([]);

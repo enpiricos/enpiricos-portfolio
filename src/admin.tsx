@@ -56,6 +56,7 @@ import {
 import { TechnologyIcon, technologyIcons, technologyMatchesQuery, canonicalTechnologyName } from "./components/TechnologyIcon";
 import { BuildVersion } from "./components/BuildVersion";
 import { ProjectTechnologyPicker } from "./components/ProjectTechnologyPicker";
+import { projectGroups, projectGroupLabel, resolveProjectGroup } from "./lib/projectGroups";
 import { RegisteredKnowledge, type RegisteredKnowledgeItem } from "./components/RegisteredKnowledge";
 import { findKnowledgeDuplicate } from "./lib/knowledgeDuplicates";
 import { defaultPresentation, publishPresentation, resolvePresentation, type ProjectLayout } from "./lib/sitePresentation";
@@ -77,6 +78,7 @@ type Project = {
   id: string;
   title: string;
   eyebrow: string;
+  project_group?: string;
   description: string;
   stack: string;
   href: string;
@@ -177,6 +179,7 @@ function categoryOptions(defaults: string[], existing: string[], current: string
 const emptyProject: Omit<Project, "id"> = {
   title: "",
   eyebrow: projectCategories[0],
+  project_group: "professional",
   description: "",
   stack: "",
   href: "",
@@ -1552,7 +1555,7 @@ export default function AdminApp() {
                                 "Ícone personalizado"}
                           </strong>
                           <small>
-                            {"eyebrow" in item ? item.eyebrow : item.category} ·{" "}
+                            {"eyebrow" in item ? `${projectGroupLabel(item.project_group)} · ${item.eyebrow}` : item.category} ·{" "}
                             {item.is_published
                               ? "Exibido no site"
                               : "Oculto do site"}
@@ -1713,6 +1716,12 @@ export default function AdminApp() {
             <fieldset disabled={busy}>
               {modal === "projects" && (
                 <>
+                  <Field name="category" label="Grupo do projeto">
+                    <select value={resolveProjectGroup(projectForm.project_group)}
+                      onChange={event => setProjectForm({ ...projectForm, project_group: event.target.value })}>
+                      {projectGroups.map(group => <option key={group.value} value={group.value}>{group.label}</option>)}
+                    </select>
+                  </Field>
                   <div className="form-row">
                     <Field name="title" label="Título">
                       <input
