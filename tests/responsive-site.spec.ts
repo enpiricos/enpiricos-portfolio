@@ -1,5 +1,10 @@
 import { test, expect, publicReady } from './fixtures/supabase';
 
+test.beforeEach(async ({ context, baseURL }) => {
+  const local = new URL(baseURL!);
+  await context.routeWebSocket(url => url.hostname === local.hostname && url.port === local.port, ws => ws.close());
+});
+
 for (const width of [320, 375, 768, 1024, 1440, 1920]) {
   test(`página completa sem cortes e navegação acessível em ${width}px`, async ({ page, mock }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
@@ -21,7 +26,13 @@ for (const width of [320, 375, 768, 1024, 1440, 1920]) {
     await expect(clients.getByRole('listitem')).toHaveCount(5);
     await expect(original.getByRole('heading')).toHaveText(mock.tables.clients.map(client => String(client.name)));
     await expect(original.getByRole('paragraph')).toHaveText(Array(5).fill('Soluções e integrações.'));
+    await expect(clients.getByRole('button')).toHaveCount(0);
+    await expect(page.locator('main .section-kicker, main .process-kicker, .hero-kicker')).toHaveCount(0);
     await expect(page.locator('.experience-highlight')).toBeVisible();
+    const experience = page.locator('#experiencias');
+    await expect(experience.locator('.experience-milestone time')).toHaveText('2020');
+    await expect(experience.locator('.experience-milestone-summary, .experience-milestone-detail, .experience-milestone-picker, select')).toHaveCount(0);
+    await expect(experience).not.toContainText('Descrição privada');
     const overflow = await page.locator('main').evaluate(element => {
       const width = innerWidth;
       const animatedClients = element.querySelector('#clientes .clients-carousel-viewport .clients-track');

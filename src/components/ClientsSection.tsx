@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Pause, Play } from "lucide-react";
 import "./ClientManager.css";
 
 export type Client = {
@@ -32,7 +31,6 @@ export function ClientsSection({ clients, id = "clientes" }: { clients: Client[]
   const visible = useMemo(() => clients.filter(client => client.is_published), [clients]);
   const viewport = useRef<HTMLDivElement>(null);
   const original = useRef<HTMLUListElement>(null);
-  const [paused, setPaused] = useState(false);
   const [loop, setLoop] = useState({ repetitions: 1, width: 0 });
 
   useEffect(() => {
@@ -60,7 +58,6 @@ export function ClientsSection({ clients, id = "clientes" }: { clients: Client[]
 
   if (!visible.length) return null;
   const distance = loop.width * loop.repetitions;
-  const motionLabel = paused ? "Mover clientes" : "Pausar animação dos clientes";
   const style = {
     "--clients-cycle-width": `${distance}px`,
     "--clients-duration": `${Math.max(16, distance / 36)}s`,
@@ -91,21 +88,10 @@ export function ClientsSection({ clients, id = "clientes" }: { clients: Client[]
 
   return (
     <section id={id} className="clients-section page-section" aria-labelledby={`${id}-title`}>
-      <div className="section-kicker">/ clientes</div>
       <div className="clients-content">
         <h2 id={`${id}-title`}>Clientes que confiaram em nossas soluções</h2>
-        <div className="clients-carousel" data-paused={paused}>
-          <div className="clients-carousel-toolbar">
-            <button className="clients-motion-control" type="button" aria-pressed={paused}
-              aria-label={motionLabel} title={motionLabel} aria-controls={`${id}-track`} onClick={event => {
-                setPaused(value => !value);
-                // Touch has no pointer departure to release focus-within.
-                if (event.detail > 0 && !matchMedia("(hover: hover)").matches) event.currentTarget.blur();
-              }}>
-              {paused ? <Play size={18} aria-hidden="true" /> : <Pause size={18} aria-hidden="true" />}
-            </button>
-          </div>
-          <div className="clients-carousel-viewport" ref={viewport}>
+        <div className="clients-carousel">
+          <div className="clients-carousel-viewport" ref={viewport} role="group" aria-label="Faixa de clientes" tabIndex={0}>
             <div id={`${id}-track`} className="clients-track" style={style} data-ready={distance > 0}>
               <div className="clients-cycle">
                 <ul className="clients-grid clients-original" ref={original} aria-label="Clientes" role="list">{items(false)}</ul>

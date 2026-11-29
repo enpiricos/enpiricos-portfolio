@@ -59,7 +59,7 @@ for (const width of [375, 1440]) {
   });
 }
 
-test('todas ocultas mantêm total e timeline resumida sem empresa ou cargo', async ({ page, mock }) => {
+test('todas ocultas mantêm total e apenas o ano de admissão, sem detalhes privados', async ({ page, mock }) => {
   mock.tables.experiences = [{ id: 'private', company: 'Empresa confidencial', role: 'Cargo confidencial', description: 'Descrição confidencial', start_date: '2024-01-01', end_date: '2024-01-10', is_published: false }];
   await publicReady(page);
   const section = page.locator('#experiencias');
@@ -67,5 +67,10 @@ test('todas ocultas mantêm total e timeline resumida sem empresa ou cargo', asy
   await expect(section.locator('.experience-timeline, details')).toHaveCount(0);
   await expect(section).not.toContainText('Empresa confidencial');
   await expect(section).not.toContainText('Cargo confidencial');
-  await expect(section.locator('.experience-milestone-summary')).toHaveText('Descrição confidencial');
+  await expect(section.locator('.experience-milestone')).toHaveCount(1);
+  await expect(section.locator('time')).toHaveText('2024');
+  await expect(section.locator('.experience-milestone-summary, .experience-milestone-detail, .experience-milestone-picker')).toHaveCount(0);
+  await expect(section.getByRole('combobox')).toHaveCount(0);
+  await expect(section.getByRole('tabpanel')).toHaveCount(0);
+  await expect(section).not.toContainText('Descrição confidencial');
 });

@@ -5,13 +5,6 @@
   padding-block: 88px;
 }
 
-.process .process-kicker {
-  margin: 0;
-  padding: 0;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
 .process .process-heading {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);

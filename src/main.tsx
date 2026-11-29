@@ -354,7 +354,6 @@ function App({ projectLayout, order, editor }: { projectLayout: ProjectLayout; o
     && (id !== "projetos" || profile.show_projects)
     && (id !== "clientes" || clients.length > 0)
     && (id !== "experiencias" || (experienceTotalDays ?? 0) > 0 || milestones.length > 0 || experiences.some(item => item.is_published && experienceInterval(item))));
-  const sectionNumber = (id: string) => String(visibleSections.indexOf(id as typeof visibleSections[number]) + 1).padStart(2, "0");
 
   return (
     <div className="site-shell">
@@ -429,7 +428,6 @@ function App({ projectLayout, order, editor }: { projectLayout: ProjectLayout; o
         {tools.length > 0 && <ToolsMarquee tools={tools} />}
         </div>
         <section id="sobre" className="about page-section">
-          <div className="section-kicker">/ {sectionNumber("sobre")} — sobre</div>
           <div className="about-content">
             <div className="about-profile-card">
               <div className="about-portrait">
@@ -460,7 +458,6 @@ function App({ projectLayout, order, editor }: { projectLayout: ProjectLayout; o
         <ClientsSection id="clientes" clients={clients} />
         {profile.show_projects && (
           <section id="projetos" className="projects page-section">
-            <div className="section-kicker">/ {sectionNumber("projetos")} — projetos</div>
             <div className="projects-content">
               <div className="section-intro">
                 <h2>
@@ -475,9 +472,8 @@ function App({ projectLayout, order, editor }: { projectLayout: ProjectLayout; o
           </section>
         )}
         <ExperienceSection id="experiencias" experiences={experiences} totalDays={experienceTotalDays} milestones={milestones} />
-        <ProcessSection id="processo" title={profile.process_title} text={profile.process_text} steps={processSteps} kicker={`/ ${sectionNumber("processo")} — processo`} />
+        <ProcessSection id="processo" title={profile.process_title} text={profile.process_text} steps={processSteps} />
         <section id="contato" className="contact page-section">
-          <div className="section-kicker">/ {sectionNumber("contato")} — contato</div>
           <div className="contact-content">
             <img
               src="/brand/enpiricos-logo-branca.svg"

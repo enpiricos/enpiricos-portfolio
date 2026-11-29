@@ -1,136 +1,69 @@
 .experience-milestones-wrap {
-  box-sizing: border-box;
-  margin-top: 32px;
+  margin-top: 24px;
   max-width: 100%;
   min-width: 0;
 }
 .experience-milestones {
+  box-sizing: border-box;
+  color: #344258;
   display: grid;
+  font: 500 14px/20px "DM Mono", monospace;
   grid-template-columns: repeat(var(--milestone-count), minmax(0, 1fr));
+  height: var(--rail-height);
+  letter-spacing: 0;
+  list-style: none;
+  margin: 0;
   min-width: 0;
+  padding: 0 24px;
   position: relative;
+  width: 100%;
 }
+/* One horizontal rail stays fixed while only its year labels are staggered. */
 .experience-milestones::before {
   background: #cbdaf5;
   content: "";
   height: 2px;
-  inset-inline: calc(50% / var(--milestone-count));
+  inset-inline: calc(24px + (100% - 48px) / var(--milestone-count) / 2);
   position: absolute;
-  top: 9px;
+  top: calc(var(--rail-top) - 1px);
 }
 .experience-milestone {
-  align-items: center;
-  appearance: none;
-  background: transparent;
-  border: 0;
-  border-radius: 4px;
-  box-sizing: border-box;
-  color: #344258;
-  container: experience-step / inline-size;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  min-height: 44px;
   min-width: 0;
-  padding: 4px 0 8px;
   position: relative;
-  width: 100%;
 }
-.experience-milestone-dot {
-  background: #7799d5;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  box-sizing: border-box;
-  flex: none;
-  height: 12px;
-  max-width: 100%;
-  width: 12px;
+.experience-milestone::before {
+  background: #cbdaf5;
+  content: "";
+  height: var(--stem-height);
+  left: 50%;
+  position: absolute;
+  top: calc(var(--rail-top) + var(--stem-offset));
+  width: 1px;
 }
-/* Fixed-size digits remain readable with 20 points in a 276px mobile rail. */
-.experience-milestone-number {
-  font: 600 12px/18px Arial, sans-serif;
-  white-space: nowrap;
-}
-.experience-milestone-label {
-  display: none;
-  flex-direction: column;
-  font: 500 14px/1.7 "DM Mono", monospace;
-  white-space: nowrap;
-}
-.experience-milestone[aria-selected="true"] {
-  color: #0049c9;
-}
-.experience-milestone[aria-selected="true"] .experience-milestone-dot {
+.experience-milestone::after {
   background: #0055f0;
-  border-color: #cbdaf5;
-}
-.experience-milestone:focus-visible,
-.experience-milestone-picker select:focus-visible,
-.experience-milestone-detail:focus-visible {
-  outline: 2px solid #0055f0;
-  outline-offset: -2px;
-}
-.experience-milestone-picker {
-  margin-top: 16px;
-}
-.experience-milestone-picker label {
-  color: #344258;
-  display: block;
-  font-size: 14px;
-  line-height: 1.7;
-  margin-bottom: 6px;
-}
-.experience-milestone-picker select {
-  appearance: auto;
-  background: #fff;
-  border: 1px solid #b7c5df;
-  border-radius: 6px;
-  box-sizing: border-box;
-  color: #344258;
-  font: 400 14px/1.5 "DM Sans", sans-serif;
+  border-radius: 50%;
+  content: "";
+  height: 6px;
+  left: 50%;
   max-width: 100%;
-  min-height: 44px;
-  min-width: 0;
-  padding: 10px 12px;
-  width: 100%;
+  position: absolute;
+  top: calc(var(--rail-top) - 3px);
+  transform: translateX(-50%);
+  width: 6px;
+  z-index: 2;
 }
-.experience-milestone-detail {
-  background: #f5f8ff;
-  border: 1px solid #dce2ed;
-  border-radius: 8px;
-  margin-top: 16px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  padding: 20px;
+.experience-milestone time {
+  background: #fff;
+  font: inherit;
+  left: 50%;
+  padding: 0 4px;
+  position: absolute;
+  top: calc(var(--rail-top) + var(--label-offset) - 10px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  z-index: 1;
 }
-.experience-milestone-position {
-  color: #526075;
-  font-size: 14px;
-  line-height: 1.7;
-  margin: 0 0 6px;
-}
-.experience-milestone-period {
-  color: #344258;
-  font: 500 17px/1.7 "DM Mono", monospace;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.experience-milestone-summary {
-  color: #526075;
-  font-size: 14px;
-  line-height: 1.7;
-  margin: 12px 0 0;
-  overflow-wrap: anywhere;
-  white-space: pre-line;
-}
-/* Full-size years replace numbers when each point has room for two date lines. */
-@container experience-step (min-width: 72px) {
-  .experience-milestone-label { display: flex; }
-  .experience-milestone-number { display: none; }
-}
-/* Dense rails keep every point; the native selector supplies full labels. */
-@container experience-step (width < 16px) {
-  .experience-milestone-number { display: none; }
+@media (max-width: 780px) {
+  .experience-milestones { font-size: 12px; }
 }

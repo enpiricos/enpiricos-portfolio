@@ -37,6 +37,11 @@ async function seek(page: Page, fraction: number) {
     animation.currentTime = Number(animation.effect!.getTiming().duration) * position;
   }, fraction);
 }
+async function settleAnimationFrames(page: Page) {
+  await page.evaluate(() => new Promise<void>(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+}
 
 test.beforeEach(async ({ context, baseURL }) => {
   const local = new URL(baseURL!);
@@ -74,14 +79,9 @@ for (const width of [375, 768, 1440, 1920]) {
       expect(gradient.pointerEvents).toBe('none');
       expect(gradient.background).toContain('linear-gradient');
     }
-    const button = page.locator('#clientes').getByRole('button', { name: 'Pausar animação dos clientes', exact: true });
-    await expect(button).toHaveAttribute('title', 'Pausar animação dos clientes');
-    await expect(button).toHaveText('');
-    const buttonBox = (await button.boundingBox())!;
-    expect(buttonBox.width).toBeGreaterThanOrEqual(44);
-    expect(buttonBox.width).toBeLessThanOrEqual(48);
-    expect(buttonBox.height).toBeGreaterThanOrEqual(44);
-    await expect(page.locator('#clientes > .section-kicker')).toHaveCSS('text-align', 'center');
+    await expect(page.locator('#clientes button, #clientes [role="button"]')).toHaveCount(0);
+    await expect(page.locator('#clientes .section-kicker')).toHaveCount(0);
+    await expect(page.locator('#clientes').getByText('/ clientes', { exact: true })).toHaveCount(0);
     await expect(page.locator('#clientes h2')).toHaveCSS('text-align', 'center');
     await expect(page.locator('#clientes .clients-cycle')).toHaveCount(2);
     await expect(original(page)).toHaveCount(1);
@@ -205,6 +205,7 @@ test('aproximar o mouse de toda a área pausa a faixa; somente a logo apontada f
   await expect(track(page)).toHaveCSS('animation-play-state', 'running');
   await carousel(page).hover({ position: { x: 2, y: 2 } });
   await expect(track(page)).toHaveCSS('animation-play-state', 'paused');
+  await settleAnimationFrames(page);
   const before = await track(page).evaluate(element => getComputedStyle(element).transform);
   await page.waitForTimeout(150);
   expect(await track(page).evaluate(element => getComputedStyle(element).transform)).toBe(before);
@@ -217,26 +218,19 @@ test('aproximar o mouse de toda a área pausa a faixa; somente a logo apontada f
   await expect(images.first()).toHaveCSS('filter', 'grayscale(1)');
 });
 
-test('botão pausa persistentemente e retoma; Tab visita somente os links originais visíveis', async ({ page, mock }) => {
+test('Tab visita somente os links originais visíveis e foco pausa a faixa sem botão', async ({ page, mock }) => {
   mock.tables.clients.push(...Array.from({ length: 12 }, (_, index) => client({ id: `keyboard-${index}`, name: `Cliente ${index}`, allow_click: true })));
   await page.setViewportSize({ width: 375, height: 1000 });
   await ready(page);
-  const button = page.locator('#clientes').getByRole('button');
-  await button.click();
-  await expect(button).toHaveAccessibleName('Mover clientes');
-  await expect(button).toHaveAttribute('aria-pressed', 'true');
-  await page.mouse.move(0, 0);
-  await button.evaluate((element: HTMLButtonElement) => element.blur());
+  await expect(page.locator('#clientes').getByRole('button')).toHaveCount(0);
+  const anchors = await original(page).locator('a').all();
+  await page.getByRole('group', { name: 'Faixa de clientes', exact: true }).focus();
   await expect(track(page)).toHaveCSS('animation-play-state', 'paused');
-  await button.click();
-  await page.mouse.move(0, 0);
-  await button.evaluate((element: HTMLButtonElement) => element.blur());
-  await expect(track(page)).toHaveCSS('animation-play-state', 'running');
   await seek(page, 0.9);
-  await button.focus();
-  for (const anchor of await original(page).locator('a').all()) {
+  for (const anchor of anchors) {
     await page.keyboard.press('Tab');
     await expect(anchor).toBeFocused();
+    await expect(track(page)).toHaveCSS('animation-name', 'none');
     await expect(anchor.locator('img')).toHaveCSS('filter', 'grayscale(0)');
     const box = (await anchor.boundingBox())!;
     const viewport = (await page.locator('#clientes .clients-carousel-viewport').boundingBox())!;
@@ -276,29 +270,54 @@ test('cópia visível abre o endereço permitido após avançar o loop, sem adic
   await expect(page.locator('#clientes').getByRole('link')).toHaveCount(1);
 });
 
-test('Space e Enter pausam e retomam pelo botão mantendo o foco e o ponteiro fora da seção', async ({ page, mock }) => {
-  mock.tables.clients.push(client({ allow_click: true }));
-  await ready(page);
-  const button = page.locator('#clientes').getByRole('button');
-  await button.focus();
-  await page.mouse.move(0, 0);
-  expect(await page.locator('#clientes').evaluate(element => element.matches(':hover'))).toBe(false);
-  await expect(button).toBeFocused();
-  await expect(track(page)).toHaveCSS('animation-play-state', 'running');
-  for (const key of ['Space', 'Enter']) {
-    await page.keyboard.press(key);
-    await expect(button).toHaveAttribute('aria-pressed', 'true');
-    await expect(button).toBeFocused();
-    await expect(track(page)).toHaveCSS('animation-play-state', 'paused');
-    const stopped = await track(page).evaluate(element => getComputedStyle(element).transform);
-    await page.waitForTimeout(150);
-    expect(await track(page).evaluate(element => getComputedStyle(element).transform)).toBe(stopped);
-    await page.keyboard.press(key);
-    await expect(button).toHaveAttribute('aria-pressed', 'false');
-    await expect(button).toBeFocused();
-    await expect(track(page)).toHaveCSS('animation-play-state', 'running');
-    await expect.poll(() => track(page).evaluate(element => getComputedStyle(element).transform)).not.toBe(stopped);
+test('sem botão e sem links: Tab na região pausa a faixa e sair retoma a animação', async ({ page, mock }) => {
+  async function moveOutsideSection() {
+    const topbar = page.locator('.topbar');
+    await topbar.scrollIntoViewIfNeeded();
+    const point = await topbar.evaluate(header => {
+      const headerBox = header.getBoundingClientRect();
+      const section = document.getElementById('clientes')!;
+      const sectionBox = section.getBoundingClientRect();
+      const x = (Math.max(0, headerBox.left) + Math.min(innerWidth, headerBox.right)) / 2;
+      const y = (Math.max(0, headerBox.top) + Math.min(innerHeight, headerBox.bottom)) / 2;
+      const hit = document.elementFromPoint(x, y);
+      if (x < 0 || x >= innerWidth || y < 0 || y >= innerHeight || !hit || !header.contains(hit)
+        || section.contains(hit) || (x >= sectionBox.left && x <= sectionBox.right && y >= sectionBox.top && y <= sectionBox.bottom)) {
+        throw new Error('O alvo do ponteiro precisa atingir a topbar visível e ficar fora da seção de clientes.');
+      }
+      return { x, y };
+    });
+    await page.mouse.move(point.x, point.y);
+    await expect.poll(() => page.locator('#clientes').evaluate(element => element.matches(':hover'))).toBe(false);
   }
+  mock.tables.clients.push(client());
+  await ready(page);
+  await expect(page.locator('#clientes button, #clientes input, #clientes [role="button"], #clientes [role="switch"]')).toHaveCount(0);
+  await expect(page.locator('#clientes a')).toHaveCount(0);
+  await expect(carousel(page)).not.toHaveAttribute('data-paused', /.*/);
+  await moveOutsideSection();
+  await expect(track(page)).toHaveCSS('animation-play-state', 'running');
+  const region = page.getByRole('group', { name: 'Faixa de clientes', exact: true });
+  await expect(region).toHaveAttribute('tabindex', '0');
+  await region.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(region).not.toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(region).toBeFocused();
+  await expect(region).toHaveCSS('outline-style', 'solid');
+  await expect(track(page)).toHaveCSS('animation-play-state', 'paused');
+  await settleAnimationFrames(page);
+  const stopped = await track(page).evaluate(element => getComputedStyle(element).transform);
+  await page.waitForTimeout(150);
+  expect(await track(page).evaluate(element => getComputedStyle(element).transform)).toBe(stopped);
+  await page.keyboard.press('Tab');
+  await expect(region).not.toBeFocused();
+  await moveOutsideSection();
+  await expect(track(page)).toHaveCSS('animation-name', 'clients-continuous');
+  await expect(track(page)).toHaveCSS('animation-play-state', 'running');
+  await settleAnimationFrames(page);
+  const resumed = await track(page).evaluate(element => getComputedStyle(element).transform);
+  await expect.poll(() => track(page).evaluate(element => getComputedStyle(element).transform)).not.toBe(resumed);
 });
 
 test('movimento reduzido exibe todos os clientes estáticos sem cortes e sem cópias acessíveis', async ({ page, mock }, testInfo) => {
@@ -327,16 +346,11 @@ test('movimento reduzido exibe todos os clientes estáticos sem cortes e sem có
 
 test.describe('toque', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 900 } });
-  test('botão pausa e move e a logo permitida abre por toque', async ({ page, mock, context }) => {
+  test('sem botão de pausa, a faixa permanece contínua e a logo permitida abre por toque', async ({ page, mock, context }) => {
     mock.tables.clients.push(client({ allow_click: true }));
     await context.route('https://example.test/**', route => route.fulfill({ contentType: 'text/html', body: '<p>Destino simulado</p>' }));
     await ready(page);
-    const button = page.locator('#clientes').getByRole('button');
-    await button.tap();
-    await expect(button).toHaveAttribute('aria-pressed', 'true');
-    await expect(track(page)).toHaveCSS('animation-play-state', 'paused');
-    await button.tap();
-    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#clientes').getByRole('button')).toHaveCount(0);
     await expect(track(page)).toHaveCSS('animation-play-state', 'running');
     await seek(page, 0);
     const popupPromise = page.waitForEvent('popup');

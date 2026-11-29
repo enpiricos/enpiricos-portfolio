@@ -82,7 +82,8 @@ for (const width of [375, 1440]) {
     const cards = original.locator('.client-card');
     await expect(original).toHaveClass(/clients-original/);
     await expect(track).toHaveAttribute('data-ready', 'true');
-    await section.getByRole('button', { name: 'Pausar animação dos clientes', exact: true }).click();
+    await expect(section.getByRole('button')).toHaveCount(0);
+    await section.getByRole('heading', { level: 2 }).hover();
     await expect(track).toHaveCSS('animation-play-state', 'paused');
     await expect(cards).toHaveCount(names.length);
     for (let index = 0; index < names.length; index++) {

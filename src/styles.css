@@ -31,6 +31,13 @@
 .site-shell .build-version { display:inline-block; font-size:11px; line-height:1.5; white-space:nowrap; text-transform:none; }
 @media (max-width:780px) { .project-title { gap:12px; }.project-public-logo,.project-public-mark { height:44px; width:44px; } }
 
+/* Sections no longer reserve a separate column for decorative labels. */
+.page-section { grid-template-columns: minmax(0, 1fr); }
+.about-content, .contact-content { width: 100%; max-width: 1000px; margin-inline: auto; }
+.projects .section-intro { display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center; }
+.projects .section-intro h2 { max-width: 100%; }
+.projects .section-intro p { max-width: 620px; margin: 0; }
+
 /* Keep content readable rather than hiding overflowing text on small screens. */
 .hero-copy, .about-content, .process-content, .contact-content { min-width: 0; }
 .hero h1, .about-content h2, .process-content h2, .contact h2,

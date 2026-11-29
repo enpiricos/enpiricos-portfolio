@@ -16,7 +16,7 @@ test.beforeEach(async ({ context, baseURL }) => {
   await context.routeWebSocket(url => url.hostname === local.hostname && url.port === local.port, ws => ws.close());
 });
 
-test('normalização mantém somente anos válidos, deduplica e não retém campos privados', () => {
+test('validador do contrato mantém anos válidos, deduplica registros completos e descarta campos privados', () => {
   const input = [
     { start_year: currentYear, end_year: currentYear, is_current: true },
     { ...period, company: 'segredo', start_date: '2020-02-03' }, period,
@@ -50,229 +50,172 @@ test('normalização mantém somente anos válidos, deduplica e não retém camp
 });
 
 for (const width of [375, 1440]) {
-  test(`todas ocultas mostram trilho único e detalhe selecionado sem dados privados em ${width}px`, async ({ page, mock }, testInfo) => {
+  test(`ocultas mostram somente os anos de admissão num trilho sem controles em ${width}px`, async ({ page, mock }, testInfo) => {
     await page.setViewportSize({ width, height: 950 });
     mock.tables.experiences = [privateExperience, { ...privateExperience, id: 'current', start_date: '2022-06-07', end_date: null }];
     await publicReady(page);
     const section = page.locator('#experiencias');
-    const group = section.getByRole('group', { name: 'Períodos da trajetória profissional' });
-    const tabs = group.getByRole('tab');
-    const panel = group.getByRole('tabpanel');
-    const picker = group.getByRole('combobox', { name: 'Selecionar período' });
-    await expect(tabs).toHaveCount(2);
-    await expect(tabs.nth(0)).toHaveAccessibleName('Marco 1 de 2: 2020 — 2021');
-    await expect(tabs.nth(1)).toHaveAccessibleName('Marco 2 de 2: 2022 — Atual');
-    await expect(group.getByRole('tablist', { name: 'Períodos de experiência' })).toHaveAttribute('aria-orientation', 'horizontal');
-    await expect(panel.locator('.experience-milestone-period')).toHaveText('2020 — 2021');
-    await expect(panel.locator('.experience-milestone-summary')).toHaveText(privateExperience.description);
-    await tabs.nth(1).click();
-    await expect(panel).toHaveAccessibleName('Marco 2 de 2: 2022 — Atual');
-    await expect(panel.locator('.experience-milestone-period')).toHaveText('2022 — Atual');
-    await expect(picker).toHaveValue('1');
-    await picker.selectOption('0');
-    await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
-    await expect(panel.locator('.experience-milestone-period')).toHaveText('2020 — 2021');
-    await expect(tabs.locator('.experience-milestone-label > span')).toHaveText(['2020', '2021', '2022', 'Atual']);
-    for (const label of await tabs.locator('.experience-milestone-label').all()) {
-      await expect(label).toBeVisible();
-      await expect(label).toHaveCSS('font-size', '14px');
-    }
+    const rail = section.getByRole('list', { name: 'Anos de admissão' });
+    await expect(rail).toHaveJSProperty('tagName', 'OL');
+    await expect(rail.getByRole('listitem')).toHaveCount(2);
+    await expect(rail.locator('time')).toHaveText(['2020', '2022']);
+    expect(await rail.locator('time').evaluateAll(items => items.map(item => item.getAttribute('datetime')))).toEqual(['2020', '2022']);
+    await expect(section.locator('.section-kicker, .experience-entry, details, .experience-description')).toHaveCount(0);
     await expect(section.locator('.experience-highlight')).toBeVisible();
-    await expect(section.locator('.experience-entry, details, .experience-description')).toHaveCount(0);
+    await expect(rail.locator('button, select, input, [tabindex], [role="tab"], [role="tabpanel"]')).toHaveCount(0);
+    await expect(section).not.toContainText(privateExperience.description);
     await expect(section).not.toContainText('confidencial');
-    expect(await section.locator('time').evaluateAll(items => items.every(item => /^\d{4}$/.test(item.getAttribute('datetime') ?? '')))).toBe(true);
+    await expect(rail).not.toContainText(/2021|Atual|Marco|Selecionar/);
     expect(await section.innerHTML()).not.toMatch(/2020-02-03|2021-04-05|2022-06-07/);
-    const boxes = await tabs.evaluateAll(items => items.map(item => ({ x: item.getBoundingClientRect().x, y: item.getBoundingClientRect().y })));
-    expect(boxes[1].x).toBeGreaterThan(boxes[0].x);
-    expect(boxes[1].y).toBe(boxes[0].y);
-    expect(await group.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    expect(await rail.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth)).toBe(true);
-    await section.screenshot({ path: testInfo.outputPath(`milestones-single-row-${width}.png`), animations: 'disabled' });
+    await section.screenshot({ path: testInfo.outputPath(`admission-years-${width}.png`), animations: 'disabled' });
   });
 }
 
-for (const count of [11, 20]) {
+for (const count of [11, 20, 40]) {
   for (const width of [320, 375, 768, 1440, 1920]) {
-    test(`${count} marcos em trilho único sem cortes, com clique, teclado e select em ${width}px`, async ({ page, mock }, testInfo) => {
+    test(`${count} admissões preservam todos os anos legíveis no mesmo trilho em ${width}px`, async ({ page, mock }, testInfo) => {
       await page.setViewportSize({ width, height: 950 });
       mock.tables.experiences = [privateExperience];
       const periods = Array.from({ length: count }, (_, i) => ({
-        start_year: 1980 + i, end_year: 1981 + i, is_current: false,
-        summary: `Resumo de teste ${i + 1}: <b>literal</b>\n${'😀'.repeat(40)}${'PalavraSemEspacos'.repeat(20)}`,
+        start_year: 1980 + Math.floor(i / 2), end_year: currentYear, is_current: false,
+        summary: `Texto privado de teste ${i + 1}: <b>literal</b> ${'😀'.repeat(230)}`,
       }));
       await page.route(periodsRpc, route => route.fulfill({ json: [...periods].reverse() }));
       await publicReady(page);
       const section = page.locator('#experiencias');
-      const group = section.getByRole('group', { name: 'Períodos da trajetória profissional' });
-      const rail = group.getByRole('tablist', { name: 'Períodos de experiência' });
-      const tabs = rail.getByRole('tab');
-      const panel = group.getByRole('tabpanel');
-      const picker = group.getByRole('combobox', { name: 'Selecionar período' });
-      const names = periods.map((p, i) => `Marco ${i + 1} de ${count}: ${p.start_year} — ${p.end_year}`);
-      const summaries = periods.map(p => Array.from(p.summary).slice(0, 220).join(''));
-      await expect(tabs).toHaveCount(count);
-      await expect(tabs.locator('.experience-milestone-number')).toHaveText(periods.map((_, i) => String(i + 1)));
-      await expect(picker.locator('option')).toHaveText(names);
-      await expect(panel).toHaveCount(1);
-      await expect(section.locator('.experience-entry, b, script, details')).toHaveCount(0);
+      const rail = section.getByRole('list', { name: 'Anos de admissão' });
+      const items = rail.getByRole('listitem');
+      const years = items.locator('time');
+      await expect(items).toHaveCount(count);
+      await expect(years).toHaveText(periods.map(p => String(p.start_year)));
+      await expect(rail).toHaveJSProperty('tagName', 'OL');
+      await expect(rail.locator(':scope > li > time')).toHaveCount(count);
+      await expect(section.locator('button, select, input, [tabindex], [role="tablist"], [role="tabpanel"], .experience-milestone-summary, .experience-entry, .section-kicker')).toHaveCount(0);
       await expect(section.locator('.experience-highlight')).toBeVisible();
+      await expect(rail).not.toContainText(/Texto privado|literal|Atual|Marco|Selecionar/);
       await rail.scrollIntoViewIfNeeded();
 
-      // Every point stays on the same rail, with legible numbers and no clipping.
       const layout = await rail.evaluate(el => {
         const bounds = el.getBoundingClientRect();
         const content = el.closest('.experience-content')!.getBoundingClientRect();
         const line = getComputedStyle(el, '::before');
         return {
-          left: bounds.left, right: bounds.right, bottom: bounds.bottom, contentLeft: content.left, contentRight: content.right,
+          left: bounds.left, right: bounds.right, top: bounds.top, bottom: bounds.bottom,
+          contentLeft: content.left, contentRight: content.right,
           line: { content: line.content, height: line.height, y: bounds.y + parseFloat(line.top) + 1,
             left: bounds.x + parseFloat(line.left), right: bounds.right - parseFloat(line.right) },
-          points: Array.from(el.children, tab => {
-            const box = tab.getBoundingClientRect();
-            const dot = tab.querySelector('.experience-milestone-dot')!.getBoundingClientRect();
-            const number = tab.querySelector('.experience-milestone-number')!;
-            const label = tab.querySelector('.experience-milestone-label')!;
-            const labelStyle = getComputedStyle(label);
-            const labelShown = labelStyle.display !== 'none';
-            const numberShown = getComputedStyle(number).display !== 'none';
+          points: Array.from(el.children, item => {
+            const box = item.getBoundingClientRect();
+            const marker = getComputedStyle(item, '::after');
+            const label = item.querySelector('time')!;
+            const labelBox = label.getBoundingClientRect();
+            const style = getComputedStyle(label);
             const range = document.createRange();
-            range.selectNodeContents(labelShown ? label : number);
+            range.selectNodeContents(label);
             const text = range.getBoundingClientRect();
             return {
-              x: box.x, y: box.y, right: box.right, bottom: box.bottom, width: box.width,
-              dot: { x: dot.x, right: dot.right, centerX: dot.x + dot.width / 2, centerY: dot.y + dot.height / 2 },
-              textFits: (!labelShown && !numberShown) || (text.left >= box.left - 0.5 && text.right <= box.right + 0.5),
-              visibleFont: parseFloat(getComputedStyle(labelShown ? label : number).fontSize),
-              numberShown,
-              labelShown, labelFits: label.scrollWidth <= label.clientWidth,
-              fits: tab.scrollWidth <= tab.clientWidth && tab.scrollHeight <= tab.clientHeight,
+              x: box.x, right: box.right, centerX: box.x + box.width / 2,
+              markerY: box.y + parseFloat(marker.top) + parseFloat(marker.height) / 2,
+              markerWidth: parseFloat(marker.width), slotWidth: box.width,
+              label: { left: labelBox.left, right: labelBox.right, top: labelBox.top, bottom: labelBox.bottom },
+              textFits: text.left >= labelBox.left - 0.5 && text.right <= labelBox.right + 0.5
+                && text.top >= labelBox.top - 0.5 && text.bottom <= labelBox.bottom + 0.5,
+              font: parseFloat(style.fontSize), whiteSpace: style.whiteSpace,
+              unclipped: style.display !== 'none' && style.visibility === 'visible'
+                && style.overflowX === 'visible' && style.overflowY === 'visible'
+                && style.textOverflow !== 'ellipsis' && style.webkitLineClamp === 'none'
+                && label.scrollWidth <= label.clientWidth && label.scrollHeight <= label.clientHeight,
             };
           }),
-          unclipped: [el, el.parentElement!, ...el.children].every(node => {
+          fits: [el, el.parentElement!].every(node => {
             const style = getComputedStyle(node);
             return style.overflowX === 'visible' && style.overflowY === 'visible'
               && node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight;
           }),
         };
       });
-      expect(layout.unclipped).toBe(true);
-      expect(layout.left).toBeGreaterThanOrEqual(layout.contentLeft);
+      expect(layout.fits).toBe(true);
+      expect(layout.left).toBeGreaterThanOrEqual(layout.contentLeft - 1);
       expect(layout.right).toBeLessThanOrEqual(layout.contentRight + 1);
-      expect(new Set(layout.points.map(point => point.y)).size).toBe(1);
       expect(layout.line).toMatchObject({ content: '""', height: '2px' });
-      expect(layout.line.left).toBeCloseTo(layout.points[0].dot.centerX, 1);
-      expect(layout.line.right).toBeCloseTo(layout.points[count - 1].dot.centerX, 1);
+      expect(layout.line.left).toBeCloseTo(layout.points[0].centerX, 1);
+      expect(layout.line.right).toBeCloseTo(layout.points[count - 1].centerX, 1);
       for (let i = 0; i < count; i++) {
         const point = layout.points[i];
-        expect(point.fits && point.textFits).toBe(true);
-        expect(point.visibleFont).toBe(point.labelShown ? 14 : 12);
-        expect(point.x).toBeGreaterThanOrEqual(layout.left - 1);
-        expect(point.right).toBeLessThanOrEqual(layout.right + 1);
-        expect(point.dot.x).toBeGreaterThanOrEqual(point.x - 1);
-        expect(point.dot.right).toBeLessThanOrEqual(point.right + 1);
-        expect(point.dot.centerY).toBeCloseTo(layout.line.y, 1);
-        expect(point.labelShown).toBe(point.width >= 72);
-        expect(point.numberShown).toBe(!point.labelShown && point.width >= 16);
-        if (point.labelShown) expect(point.labelFits).toBe(true);
+        expect(point.unclipped && point.textFits).toBe(true);
+        expect(point.font).toBe(width <= 780 ? 12 : 14);
+        expect(point.whiteSpace).toBe('nowrap');
+        expect(point.markerY).toBeCloseTo(layout.line.y, 1);
+        expect(point.markerWidth).toBeGreaterThan(0);
+        expect(point.markerWidth).toBeLessThanOrEqual(point.slotWidth + 0.1);
+        expect(point.label.left).toBeGreaterThanOrEqual(layout.left - 1);
+        expect(point.label.right).toBeLessThanOrEqual(layout.right + 1);
+        expect(point.label.top).toBeGreaterThanOrEqual(layout.top - 1);
+        expect(point.label.bottom).toBeLessThanOrEqual(layout.bottom + 1);
         if (i > 0) expect(point.x).toBeCloseTo(layout.points[i - 1].right, 1);
-        await expect(tabs.nth(i)).toBeVisible();
-        await expect(tabs.nth(i)).toBeInViewport();
-        await expect(tabs.nth(i)).toHaveAccessibleName(names[i]);
-        await tabs.nth(i).click();
-        await expect(panel.locator('.experience-milestone-period')).toHaveText(`${periods[i].start_year} — ${periods[i].end_year}`);
-        await expect(panel.locator('.experience-milestone-summary')).toHaveText(summaries[i]);
-        await expect(picker).toHaveValue(String(i));
+        for (let j = 0; j < i; j++) {
+          const other = layout.points[j].label;
+          expect(point.label.right <= other.left || point.label.left >= other.right
+            || point.label.bottom <= other.top || point.label.top >= other.bottom).toBe(true);
+        }
+        await expect(years.nth(i)).toBeVisible();
+        await expect(years.nth(i)).toBeInViewport();
       }
-      expect((await picker.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      expect((await picker.boundingBox())!.width).toBeGreaterThanOrEqual(44);
-      await tabs.last().focus();
-      await page.keyboard.press('ArrowRight');
-      await expect(tabs.first()).toBeFocused();
-      await page.keyboard.press('ArrowLeft');
-      await expect(tabs.last()).toBeFocused();
-      await page.keyboard.press('Home');
-      for (let i = 0; i < count; i++) {
-        if (i > 0) await page.keyboard.press('ArrowRight');
-        await expect(tabs.nth(i)).toBeFocused();
-        await expect(tabs.nth(i)).toHaveAttribute('aria-selected', 'true');
-        await expect(panel).toHaveAccessibleName(names[i]);
-        await expect(panel.locator('.experience-milestone-summary')).toHaveText(summaries[i]);
-        await expect(picker).toHaveValue(String(i));
-        await expect(rail.locator('[tabindex="0"]')).toHaveCount(1);
-        await expect(panel).toHaveAttribute('aria-labelledby', (await tabs.nth(i).getAttribute('id'))!);
-      }
-      await page.keyboard.press('Home');
-      await expect(tabs.first()).toBeFocused();
-      await page.keyboard.press('End');
-      await expect(tabs.last()).toBeFocused();
-      await page.keyboard.press('Tab');
-      await expect(picker).toBeFocused();
-      for (let i = 0; i < count; i++) {
-        await picker.selectOption(String(i));
-        await expect(tabs.nth(i)).toHaveAttribute('aria-selected', 'true');
-        await expect(panel.locator('.experience-milestone-summary')).toHaveText(summaries[i]);
-      }
-      await picker.focus();
-      await page.keyboard.press('ArrowUp');
-      await expect(picker).toHaveValue(String(count - 2));
-      await expect(panel).toHaveAccessibleName(names[count - 2]);
-      await picker.selectOption(String(count - 1));
-      expect(await panel.locator('p').evaluateAll(nodes => nodes.every(node => {
-        const style = getComputedStyle(node);
-        return node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight
-          && style.overflowX === 'visible' && style.overflowY === 'visible' && style.webkitLineClamp === 'none';
-      }))).toBe(true);
-      expect(await panel.evaluate(el => el.getBoundingClientRect().top >= el.parentElement!.querySelector('[role="tablist"]')!.getBoundingClientRect().bottom)).toBe(true);
-      expect(await group.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+      expect(await years.evaluateAll(nodes => nodes.every(node => /^\d{4}$/.test(node.getAttribute('datetime') ?? '')))).toBe(true);
       expect(await section.innerHTML()).not.toMatch(/Empresa confidencial|Cargo confidencial|2020-02-03|2021-04-05/);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth)).toBe(true);
-      await section.screenshot({ path: testInfo.outputPath(`milestones-single-row-${count}-${width}.png`), animations: 'disabled' });
+      await section.screenshot({ path: testInfo.outputPath(`admission-years-${count}-${width}.png`), animations: 'disabled' });
     });
   }
 }
 
-test('trilho denso mantém todos os 40 períodos no select sem sobrepor números', async ({ page, mock }) => {
-  await page.setViewportSize({ width: 320, height: 950 });
+for (const width of [375, 1440]) {
+  test(`11 admissões no mesmo ano continuam sendo 11 entradas em ${width}px`, async ({ page, mock }) => {
+    await page.setViewportSize({ width, height: 950 });
+    mock.tables.experiences = [privateExperience];
+    await page.route(periodsRpc, route => route.fulfill({ json: Array.from({ length: 11 }, (_, i) => ({
+      start_year: 2020, end_year: 2021, is_current: false, summary: `Descrição de teste ${i}.`,
+    })) }));
+    await publicReady(page);
+    const rail = page.getByRole('list', { name: 'Anos de admissão' });
+    await expect(rail.getByRole('listitem')).toHaveCount(11);
+    await expect(rail.locator('time')).toHaveText(Array(11).fill('2020'));
+    await expect(rail).not.toContainText(/2021|Descrição/);
+  });
+}
+
+test('rótulos de 40 admissões se reorganizam ao redimensionar mantendo o trilho único', async ({ page, mock }) => {
   mock.tables.experiences = [privateExperience];
   await page.route(periodsRpc, route => route.fulfill({ json: Array.from({ length: 40 }, (_, i) => ({
-    start_year: 1950 + i, end_year: 1950 + i, is_current: false, summary: `Resumo de teste ${i + 1}.`,
+    start_year: 1950 + i, end_year: 1950 + i, is_current: false, summary: '',
   })) }));
   await publicReady(page);
-  const section = page.locator('#experiencias');
-  const tabs = section.getByRole('tab');
-  const picker = section.getByRole('combobox', { name: 'Selecionar período' });
-  await expect(tabs).toHaveCount(40);
-  await expect(picker.locator('option')).toHaveCount(40);
-  for (const tab of await tabs.all()) {
-    await expect(tab).toBeVisible();
-    await expect(tab.locator('.experience-milestone-number')).toBeHidden();
+  const rail = page.getByRole('list', { name: 'Anos de admissão' });
+  for (const width of [375, 1440, 320, 1920]) {
+    await page.setViewportSize({ width, height: 950 });
+    await expect(rail.getByRole('listitem')).toHaveCount(40);
+    await expect.poll(() => rail.evaluate(el => {
+      const bounds = el.getBoundingClientRect();
+      const labels = Array.from(el.querySelectorAll('time'), node => node.getBoundingClientRect());
+      return el.scrollWidth <= el.clientWidth && labels.every((label, i) =>
+        label.left >= bounds.left && label.right <= bounds.right && label.top >= bounds.top && label.bottom <= bounds.bottom
+        && labels.slice(0, i).every(other => label.right <= other.left || label.left >= other.right || label.bottom <= other.top || label.top >= other.bottom));
+    })).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth)).toBe(true);
   }
-  await picker.selectOption('39');
-  await expect(section.getByRole('tabpanel')).toHaveAccessibleName('Marco 40 de 40: 1989');
-  await expect(section.locator('.experience-milestone-summary')).toHaveText('Resumo de teste 40.');
-  expect(await section.locator('.experience-milestones, .experience-milestone').evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth))).toBe(true);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('marco único mantém anos, resumo e controles estáveis sem dados privados', async ({ page, mock }) => {
+test('admissão única exibe só o ano inicial sem resumo, término ou controles', async ({ page, mock }) => {
   mock.tables.experiences = [privateExperience];
   await publicReady(page);
   const section = page.locator('#experiencias');
-  const tab = section.getByRole('tab');
-  const panel = section.getByRole('tabpanel');
-  await expect(tab).toHaveCount(1);
-  await expect(panel.locator('.experience-milestone-summary')).toHaveText(privateExperience.description);
-  await tab.focus();
-  for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', 'Space']) {
-    await page.keyboard.press(key);
-    await expect(tab).toBeFocused();
-    await expect(tab).toHaveAttribute('aria-selected', 'true');
-    await expect(panel.locator('.experience-milestone-period')).toHaveText('2020 — 2021');
-  }
-  const picker = section.getByRole('combobox', { name: 'Selecionar período' });
-  await expect(picker.locator('option')).toHaveCount(1);
-  await expect(picker).toHaveValue('0');
-  await expect(section.locator('time')).toHaveText(['2020', '2021']);
+  const rail = section.getByRole('list', { name: 'Anos de admissão' });
+  await expect(rail.getByRole('listitem')).toHaveCount(1);
+  await expect(rail.locator('time')).toHaveText('2020');
+  await expect(rail).not.toContainText(/2021|Resumo|Atual|Marco/);
+  await expect(rail.locator('button, select, [tabindex]')).toHaveCount(0);
 });
 
 for (const width of [320, 375, 768, 1440, 1920]) {
@@ -349,7 +292,7 @@ test('marcos positivos com total indisponível não mostram zero dias e mantêm 
   await page.route(totalRpc, route => route.fulfill({ status: 404, json: { code: 'PGRST202', message: 'Function unavailable' } }));
   await publicReady(page);
   const section = page.locator('#experiencias');
-  await expect(section.locator('.experience-milestone-period')).toHaveText('2020 — 2021');
+  await expect(section.locator('.experience-milestone time')).toHaveText('2020');
   await expect(section.locator('.experience-highlight')).toHaveCount(0);
   await expect(section).not.toContainText('0 dias');
   await expect(page.locator('a[href="#experiencias"]').first()).toBeAttached();
@@ -364,7 +307,7 @@ test('sem total escalar, publicadas usam duração pública e mantêm descriçõ
   await expect(page.locator('.experience-milestone')).toHaveCount(0);
 });
 
-test('resposta mista de marcos é sanitizada e duplicatas não aparecem no DOM', async ({ page, mock }) => {
+test('resposta mista descarta campos privados e registros inválidos antes de exibir admissões', async ({ page, mock }) => {
   mock.tables.experiences = [privateExperience];
   await page.route(periodsRpc, route => route.fulfill({ json: [
     { ...period, company: 'Empresa confidencial', description: 'Campo adicional descartado', start_date: '2020-02-03' }, period,
@@ -372,31 +315,24 @@ test('resposta mista de marcos é sanitizada e duplicatas não aparecem no DOM',
   ] }));
   await publicReady(page);
   await expect(page.locator('.experience-milestone')).toHaveCount(1);
-  await expect(page.getByRole('tab')).toHaveAccessibleName('Marco 1 de 1: 2020 — 2021');
-  await expect(page.locator('.experience-milestone-period')).toHaveText('2020 — 2021');
+  await expect(page.getByRole('list', { name: 'Anos de admissão' })).toBeVisible();
+  await expect(page.locator('.experience-milestone time')).toHaveText('2020');
   await expect(page.locator('.experience-milestone-summary')).toHaveCount(0);
   expect(await page.locator('#experiencias').innerHTML()).not.toMatch(/confidencial|2020-02-03/);
 });
 
 for (const width of [375, 1440]) {
-  test(`resumo de ocultas limita 220 caracteres Unicode e preserva markup literal em ${width}px`, async ({ page, mock }) => {
+  test(`descrição do RPC não é renderizada e só o ano de admissão aparece em ${width}px`, async ({ page, mock }) => {
     await page.setViewportSize({ width, height: 950 });
     const summary = '<b>literal</b>\n' + '😀'.repeat(230);
-    const shortened = Array.from(summary).slice(0, 220).join('');
     mock.tables.experiences = [{ ...privateExperience, description: summary }];
     await publicReady(page);
     const section = page.locator('#experiencias');
-    const text = section.locator('.experience-milestone-summary');
-    await expect(text).toHaveText(shortened);
-    expect(Array.from((await text.textContent())!).length).toBe(220);
-    await expect(text.locator('b')).toHaveCount(0);
-    await expect(text).toHaveCSS('white-space', 'pre-line');
-    await expect(text).toHaveCSS('font-size', '14px');
-    expect(await text.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-    const milestone = section.locator('.experience-milestone');
-    await expect(section.locator('.experience-milestones')).toHaveCSS('display', 'grid');
-    expect((await milestone.boundingBox())!.width).toBeGreaterThanOrEqual(240);
-    expect(await section.innerHTML()).not.toMatch(/Empresa confidencial|Cargo confidencial|2020-02-03|2021-04-05/);
+    await expect(section.locator('.experience-milestone-summary, b, select, button, [tabindex]')).toHaveCount(0);
+    await expect(section.locator('.experience-milestone time')).toHaveText('2020');
+    await expect(section).not.toContainText('literal');
+    await expect(section).not.toContainText('😀');
+    expect(await section.innerHTML()).not.toMatch(/Empresa confidencial|Cargo confidencial|2020-02-03|2021-04-05|2021/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }

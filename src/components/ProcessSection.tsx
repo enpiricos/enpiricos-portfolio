@@ -1,11 +1,10 @@
 import { processIcons, resolveProcessSteps } from "../lib/processSteps";
 import "./ProcessSection.css";
 
-export function ProcessSection({ title, text, kicker, id = "processo", steps }: { title: string; text: string; kicker: string; id?: string; steps?: unknown }) {
+export function ProcessSection({ title, text, id = "processo", steps }: { title: string; text: string; kicker?: string; id?: string; steps?: unknown }) {
   const published = resolveProcessSteps(steps).filter(step => step.is_published);
   return (
     <section id={id} className="process page-section" aria-labelledby={`${id}-heading`}>
-      <div className="section-kicker process-kicker">{kicker}</div>
       <div className="process-heading">
         <h2 id={`${id}-heading`}>{title}</h2>
         <p className="process-description">{text}</p>
