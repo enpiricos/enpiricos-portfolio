@@ -38,6 +38,11 @@
   width: 100%;
 }
 
+.project-list article.project-card:hover,
+.project-list article.project-card:hover .project-title svg {
+  transform: none;
+}
+
 .project-list .project-top {
   align-items: flex-start;
   gap: 16px;

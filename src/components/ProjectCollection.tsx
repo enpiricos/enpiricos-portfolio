@@ -138,12 +138,14 @@ export function ProjectCollection({ projects, layout, knowledge = [], onReorder,
     if (!knowledgeByName.has(key)) knowledgeByName.set(key, item);
   }
 
-  const renderCard = (project: PublicProject) => (
-    <a
+  const renderCard = (project: PublicProject) => {
+    const href = project.href.trim();
+    const Card = href ? "a" : "article";
+    return (
+    <Card
       className={`project-card ${project.tone}`}
-      href={project.href}
-      target={project.href.startsWith("http") ? "_blank" : undefined}
-      rel="noreferrer"
+      {...(href ? { href, target: href.startsWith("http") ? "_blank" : undefined, rel: "noreferrer" }
+        : { "aria-label": project.title })}
     >
       <div className="project-top">
         <span>{project.number}</span>
@@ -153,7 +155,7 @@ export function ProjectCollection({ projects, layout, knowledge = [], onReorder,
         {/* Remount on URL changes so size/error state never leaks to a new upload. */}
         <ProjectLogo key={project.logo_url || ""} url={project.logo_url} />
         <h3>{project.title}</h3>
-        <ArrowUpRight size={26} aria-hidden="true" />
+        {href && <ArrowUpRight size={26} aria-hidden="true" />}
       </div>
       <p>{project.description}</p>
       <span className="project-stack" role="group" aria-label="Tecnologias do projeto">
@@ -164,8 +166,9 @@ export function ProjectCollection({ projects, layout, knowledge = [], onReorder,
             url={item?.icon_url || undefined} label={label} />;
         })}
       </span>
-    </a>
-  );
+    </Card>
+    );
+  };
 
   if (onReorder && projects.every((project): project is PublicProject & { id: string } => Boolean(project.id))) {
     return <SortableList

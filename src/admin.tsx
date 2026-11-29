@@ -1045,7 +1045,7 @@ export default function AdminApp() {
       if (modal === "projects" || modal === "tools") {
         const payload: Record<string, unknown> =
           modal === "projects"
-            ? projectForm
+            ? { ...projectForm, href: projectForm.href.trim() }
             : { ...toolForm, name: toolForm.name.trim() };
         if (modal === "tools") {
           // Include hidden rows and re-read immediately before writing: the
@@ -1542,7 +1542,7 @@ export default function AdminApp() {
                             {item.is_published ? "Ocultar" : "Exibir"}
                           </span>
                         </button>
-                        {"href" in item && (
+                        {"href" in item && item.href.trim() && (
                           <a
                             href={item.href}
                             target="_blank"
@@ -1720,6 +1720,8 @@ export default function AdminApp() {
                     <Field name="href" label="Link do projeto">
                       <input
                         type="url"
+                        aria-describedby="project-link-help"
+                        placeholder="Opcional"
                         value={projectForm.href}
                         onChange={(e) =>
                           setProjectForm({
@@ -1727,9 +1729,9 @@ export default function AdminApp() {
                             href: e.target.value,
                           })
                         }
-                        required
                       />
                     </Field>
+                    <p id="project-link-help" className="field-hint">Deixe em branco para exibir o projeto sem link externo.</p>
                   <ImageUpload
                     label="Enviar logo do projeto"
                     url={projectForm.logo_url}
