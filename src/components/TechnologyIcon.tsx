@@ -24,7 +24,7 @@ import {
   siSentry, siShadcnui, siSwagger, siTanstack, siTestinglibrary,
   siThreedotjs, siYarn, siZod,
   siBaseui, siDotenv, siIconify, siNodemon, siPostcss, siReacthookform,
-  siSimpleicons, siSwc,
+  siSimpleicons, siSwc, siC, siFlask, siNumpy, siOctave, siPandas, siScikitlearn,
 } from "simple-icons";
 import oracleLogo from "./assets/oracle-original.svg";
 import "./TechnologyIcon.css";
@@ -121,6 +121,12 @@ const brandIcons: Record<string, SimpleIcon> = {
   Figma: siFigma,
   PostgreSQL: siPostgresql,
   Python: siPython,
+  C: siC,
+  Flask: siFlask,
+  NumPy: siNumpy,
+  pandas: siPandas,
+  "scikit-learn": siScikitlearn,
+  "GNU Octave": siOctave,
   JavaScript: siJavascript,
   Angular: siAngular,
   "Vue.js": siVuedotjs,
