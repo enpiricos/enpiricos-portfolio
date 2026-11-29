@@ -31,12 +31,23 @@ for (const width of [320, 375, 768, 1024, 1440, 1920]) {
     await expect(page.locator('.experience-highlight')).toBeVisible();
     const experience = page.locator('#experiencias');
     await expect(experience.locator('.experience-milestone time')).toHaveText('2020');
+    await expect(experience.locator('.experience-milestone[aria-current]')).toHaveCount(1);
+    await expect(experience.locator('.experience-milestone').last()).toHaveAttribute('aria-current', 'step');
+    await expect(experience.locator('.experience-milestones button, .experience-milestones input, .experience-milestones a, .experience-milestones [tabindex]')).toHaveCount(0);
     await expect(experience.locator('.experience-milestone-summary, .experience-milestone-detail, .experience-milestone-picker, select')).toHaveCount(0);
     await expect(experience).not.toContainText('Descrição privada');
+    await expect(page.locator('.site-shell a[href^="mailto:"]')).toHaveCount(0);
+    await expect(page.locator('.site-shell')).not.toContainText(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+    const developerQuery = mock.calls.filter(call => call.path === '/rest/v1/developer_profile' && call.method === 'GET').at(-1);
+    expect(developerQuery, 'A página consulta o perfil público do desenvolvedor').toBeDefined();
+    const columns = (new URLSearchParams(developerQuery!.query).get('select') ?? '').split(',').map(column => column.trim());
+    expect(columns).toContain('phone');
+    expect(columns).not.toContain('contact_email');
+    expect(columns).not.toContain('*');
     const overflow = await page.locator('main').evaluate(element => {
       const width = innerWidth;
       const animatedClients = element.querySelector('#clientes .clients-carousel-viewport .clients-track');
-      return Array.from(element.querySelectorAll<HTMLElement>('h1,h2,h3,p,.hero-actions,.project-card,.client-card,.experience-highlight,.contact-email')).filter(el => {
+      return Array.from(element.querySelectorAll<HTMLElement>('h1,h2,h3,p,.hero-actions,.project-card,.client-card,.experience-highlight,#contato form,#contato label,#contato input,#contato textarea,#contato select,#contato button')).filter(el => {
         // Only the clipped carousel track intentionally moves outside the page.
         // Its content and coverage are measured independently below.
         if (animatedClients?.contains(el)) return false;

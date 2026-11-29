@@ -20,21 +20,42 @@ function seedSections(mock: SupabaseMock) {
     id: `client-${index}`, name: `Cliente ${index + 1}`, description: 'Parceria em integrações.',
     website: 'https://example.test', logo_url: '', allow_click: false, is_published: true,
   }));
-  mock.tables.experiences = [2016, 2020, 2020].map((year, index) => ({
+  mock.tables.experiences = [2020, 2016, 2020].map((year, index) => ({
     id: `experience-${index}`, company: 'Empresa privada', role: 'Cargo privado',
     description: 'Resumo privado que não deve aparecer.', start_date: `${year}-01-01`,
     end_date: `${2024 - index}-12-31`, is_published: false,
   }));
 }
 
-async function expectMinimalPublic(page: Page) {
+async function expectMinimalPublic(page: Page, mock: SupabaseMock) {
   await expect(page.locator('.site-shell .section-kicker, .site-shell .hero-kicker, .site-shell .process-kicker')).toHaveCount(0);
   await expect(page.locator('main').getByText(/^\/\s*(?:\d+\s*[—–-]\s*)?(?:clientes|projetos|processo|sobre|contato|seguridade)\s*$/i)).toHaveCount(0);
   await expect(page.locator('main').getByText('Trajetória', { exact: true })).toHaveCount(0);
   await expect(page.locator('#clientes').getByRole('button')).toHaveCount(0);
   const experience = page.locator('#experiencias');
-  await expect(experience.locator('.experience-milestone')).toHaveCount(3);
-  await expect(experience.locator('.experience-milestone time')).toHaveText(['2016', '2020', '2020']);
+  const years = experience.getByRole('list', { name: 'Anos de admissão', exact: true });
+  await expect(years).toHaveJSProperty('tagName', 'OL');
+  await expect(years.locator(':scope > li')).toHaveCount(2);
+  await expect(years.locator(':scope > li > time')).toHaveText(['2016', '2020']);
+  await expect(years.locator(':scope > li[aria-current]')).toHaveCount(1);
+  await expect(years.locator(':scope > li').last()).toHaveAttribute('aria-current', 'step');
+  const emphasis = await years.evaluate(element => {
+    const labels = element.querySelectorAll('li > time');
+    const past = getComputedStyle(labels[0]);
+    const latest = getComputedStyle(labels[labels.length - 1]);
+    const channels = past.color.match(/[\d.]+/g)?.slice(0, 3).map(Number) ?? [];
+    return {
+      pastSize: parseFloat(past.fontSize), latestSize: parseFloat(latest.fontSize),
+      pastWeight: Number(past.fontWeight), latestWeight: Number(latest.fontWeight),
+      pastIsMonochrome: channels.length === 3 && new Set(channels).size === 1,
+      differentColor: past.color !== latest.color,
+    };
+  });
+  expect(emphasis.pastSize).toBeLessThan(emphasis.latestSize);
+  expect(emphasis.pastWeight).toBeLessThan(emphasis.latestWeight);
+  expect(emphasis.pastIsMonochrome).toBe(true);
+  expect(emphasis.differentColor).toBe(true);
+  await expect(years.locator('button, select, input, a, [tabindex]')).toHaveCount(0);
   await expect(experience.locator('.experience-milestone-summary, .experience-milestone-detail, .experience-milestone-picker, select')).toHaveCount(0);
   await expect(experience.getByRole('tab')).toHaveCount(0);
   await expect(experience.getByRole('tabpanel')).toHaveCount(0);
@@ -44,6 +65,14 @@ async function expectMinimalPublic(page: Page) {
   await expect(experience).not.toContainText('Empresa privada');
   await expect(experience).not.toContainText('Cargo privado');
   await expect(experience).not.toContainText('Resumo privado');
+  await expect(page.locator('.site-shell a[href^="mailto:"]')).toHaveCount(0);
+  await expect(page.locator('.site-shell')).not.toContainText(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  const developerQuery = mock.calls.filter(call => call.path === '/rest/v1/developer_profile' && call.method === 'GET').at(-1);
+  expect(developerQuery, 'A página consulta o perfil público do desenvolvedor').toBeDefined();
+  const columns = (new URLSearchParams(developerQuery!.query).get('select') ?? '').split(',').map(column => column.trim());
+  expect(columns).toContain('phone');
+  expect(columns).not.toContain('contact_email');
+  expect(columns).not.toContain('*');
 }
 
 async function expectProjectIntro(page: Page) {
@@ -93,7 +122,7 @@ for (const layout of ['list', 'grid'] as const) {
       await expect(collection.locator('.project-card h3')).toHaveText(['Projeto E2E', 'Projeto de integrações', 'Projeto de automação']);
       await expect(collection.getByRole('link')).toHaveCount(3);
       await expect(page.locator('#processo h2')).toHaveText('Processo E2E');
-      await expectMinimalPublic(page);
+      await expectMinimalPublic(page, mock);
       await expectProjectIntro(page);
       expect(mock.tables).toEqual(before);
       expect(mock.calls.filter(call => call.path.startsWith('/rest/v1/') && !['GET', 'OPTIONS'].includes(call.method) && !call.path.includes('/rpc/'))).toEqual([]);
@@ -143,7 +172,7 @@ for (const [width, layout] of [[375, 'list'], [1440, 'grid']] as const) {
     await expect(save).toBeDisabled();
     await expect(page).toHaveTitle(pageTitle);
     await expect(page.locator('h1')).toHaveText(/Minha apresentação\s*profissional salva\s*no painel/);
-    await expectMinimalPublic(page);
+    await expectMinimalPublic(page, mock);
     await expectProjectIntro(page);
     const beforeSort = structuredClone(mock.tables.site_content[0]);
     await moveUp(page.locator('[data-sortable-handle="project-2"]'));
@@ -172,7 +201,7 @@ for (const [width, layout] of [[375, 'list'], [1440, 'grid']] as const) {
     await expect(page).toHaveTitle(pageTitle);
     await expect(page.locator('[data-sortable-handle]')).toHaveCount(0);
     await expect(page.locator('.project-list')).toHaveAttribute('data-layout', layout);
-    await expectMinimalPublic(page);
+    await expectMinimalPublic(page, mock);
     await expectProjectIntro(page);
   });
 }

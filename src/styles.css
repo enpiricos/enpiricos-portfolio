@@ -38,6 +38,15 @@
 .projects .section-intro h2 { max-width: 100%; }
 .projects .section-intro p { max-width: 620px; margin: 0; }
 
+.contact .contact-content { display: grid; gap: 40px; grid-template-columns: minmax(0, 1fr); max-width: 1244px; align-items: start; }
+.contact-intro { min-width: 0; }
+.contact .contact-logo { margin-bottom: 32px; }
+.contact .contact-intro h2 { font-size: clamp(34px, 4.5vw, 64px); line-height: 1.04; }
+.contact .contact-copy { color: #e2ebff; }
+@media (min-width: 1000px) {
+  .contact .contact-content { grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: clamp(36px, 5vw, 72px); }
+}
+
 /* Keep content readable rather than hiding overflowing text on small screens. */
 .hero-copy, .about-content, .process-content, .contact-content { min-width: 0; }
 .hero h1, .about-content h2, .process-content h2, .contact h2,

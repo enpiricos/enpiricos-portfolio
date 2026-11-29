@@ -1,0 +1,153 @@
+.contact-brief {
+  align-self: start;
+  background: #fff;
+  border: 1px solid #e0e6f0;
+  border-radius: 6px;
+  box-shadow: 0 18px 48px #002b7a18;
+  color: #171717;
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  padding: 20px;
+  text-align: left;
+  width: 100%;
+}
+
+.contact-brief .contact-brief-heading h3 {
+  color: #171717;
+  font-size: clamp(22px, 2.2vw, 28px);
+  font-weight: 600;
+  letter-spacing: -.045em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.contact-brief .contact-brief-heading p,
+.contact-brief .contact-brief-hint,
+.contact-brief .contact-brief-review,
+.contact-brief .contact-brief-unavailable {
+  color: #555e6b;
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.contact-brief .contact-brief-types {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.contact-brief .contact-brief-types legend,
+.contact-brief .contact-brief-field > label {
+  color: #252b34;
+  font: 600 14px/1.45 'DM Sans', sans-serif;
+  padding: 0;
+}
+
+.contact-brief .contact-brief-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.contact-brief .contact-brief-chip {
+  align-items: center;
+  background: #fff;
+  border: 1px solid #b8c2d1;
+  border-radius: 5px;
+  color: #354052;
+  cursor: pointer;
+  display: flex;
+  flex: 1 1 175px;
+  font: 500 14px/1.4 'DM Sans', sans-serif;
+  gap: 9px;
+  margin: 0;
+  min-height: 44px;
+  min-width: 0;
+  padding: 10px 12px;
+}
+
+.contact-brief .contact-brief-chip input[type='radio'] {
+  accent-color: #0055f0;
+  appearance: auto;
+  background: initial;
+  border: initial;
+  border-radius: initial;
+  box-shadow: none;
+  cursor: pointer;
+  flex: 0 0 18px;
+  height: 18px;
+  margin: 0;
+  min-height: 0;
+  padding: 0;
+  width: 18px;
+}
+
+.contact-brief .contact-brief-chip span { min-width: 0; overflow-wrap: anywhere; }
+.contact-brief .contact-brief-chip:hover { border-color: #0055f0; }
+.contact-brief .contact-brief-chip:has(input:checked) { background: #eff4ff; border-color: #0055f0; color: #003baf; }
+.contact-brief .contact-brief-chip:has(input:focus-visible) { outline: 3px solid #0055f0; outline-offset: 3px; }
+
+.contact-brief .contact-brief-field { display: grid; gap: 8px; min-width: 0; }
+.contact-brief .contact-brief-field .contact-brief-hint { margin: 0; }
+.contact-brief .contact-brief-optional { color: #626c79; font-weight: 400; }
+
+.contact-brief .contact-brief-field input,
+.contact-brief .contact-brief-field textarea,
+.contact-brief .contact-brief-field select {
+  background: #fff;
+  border: 1px solid #aeb9c9;
+  border-radius: 4px;
+  color: #171717;
+  font: 400 16px/1.5 'DM Sans', sans-serif;
+  min-height: 46px;
+  min-width: 0;
+  padding: 10px 12px;
+  width: 100%;
+}
+
+.contact-brief .contact-brief-field select { appearance: auto; padding-right: 28px; }
+.contact-brief .contact-brief-field textarea { min-height: 128px; resize: vertical; }
+.contact-brief .contact-brief-field input::placeholder,
+.contact-brief .contact-brief-field textarea::placeholder { color: #687383; opacity: 1; }
+.contact-brief .contact-brief-field [aria-invalid='true'] { border-color: #b42318; }
+.contact-brief .contact-brief-field input:focus-visible,
+.contact-brief .contact-brief-field textarea:focus-visible,
+.contact-brief .contact-brief-field select:focus-visible,
+.contact-brief .contact-brief-submit:focus-visible { outline: 3px solid #0055f0; outline-offset: 3px; }
+
+.contact-brief .contact-brief-count { color: #667180; font: 12px/1.5 'DM Sans', sans-serif; margin: -2px 0 0; text-align: right; }
+.contact-brief .contact-brief-error { color: #a5231a; font: 400 13px/1.5 'DM Sans', sans-serif; margin: 6px 0 0; overflow-wrap: anywhere; }
+.contact-brief .contact-brief-field .contact-brief-error { margin: 0; }
+.contact-brief .contact-brief-footer { min-width: 0; }
+
+.contact-brief .contact-brief-submit {
+  align-items: center;
+  background: #0055f0;
+  border: 1px solid #0055f0;
+  border-radius: 4px;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  font: 600 16px/1.4 'DM Sans', sans-serif;
+  gap: 10px;
+  justify-content: center;
+  min-height: 48px;
+  padding: 12px 16px;
+  width: 100%;
+}
+
+.contact-brief .contact-brief-submit svg { flex: none; height: 22px; width: 22px; }
+.contact-brief .contact-brief-submit span { min-width: 0; overflow-wrap: anywhere; }
+.contact-brief .contact-brief-submit:hover:not(:disabled) { background: #0045c9; border-color: #0045c9; }
+.contact-brief .contact-brief-submit:disabled { background: #e7ebf1; border-color: #d7dfe9; color: #566171; cursor: not-allowed; }
+.contact-brief .contact-brief-review { font-size: 12px; margin-top: 12px; }
+.contact-brief .contact-brief-unavailable { color: #894015; font-size: 13px; }
+
+@media (min-width: 781px) {
+  .contact-brief { padding: 28px; }
+}

@@ -5,9 +5,9 @@
 }
 .experience-milestones {
   box-sizing: border-box;
-  color: #344258;
+  color: #525252;
   display: grid;
-  font: 500 14px/20px "DM Mono", monospace;
+  font: 500 13px/20px "DM Mono", monospace;
   grid-template-columns: repeat(var(--milestone-count), minmax(0, 1fr));
   height: var(--rail-height);
   letter-spacing: 0;
@@ -20,7 +20,7 @@
 }
 /* One horizontal rail stays fixed while only its year labels are staggered. */
 .experience-milestones::before {
-  background: #cbdaf5;
+  background: #d4d4d4;
   content: "";
   height: 2px;
   inset-inline: calc(24px + (100% - 48px) / var(--milestone-count) / 2);
@@ -28,11 +28,12 @@
   top: calc(var(--rail-top) - 1px);
 }
 .experience-milestone {
+  --marker-size: 6px;
   min-width: 0;
   position: relative;
 }
 .experience-milestone::before {
-  background: #cbdaf5;
+  background: #d4d4d4;
   content: "";
   height: var(--stem-height);
   left: 50%;
@@ -41,16 +42,16 @@
   width: 1px;
 }
 .experience-milestone::after {
-  background: #0055f0;
+  background: currentColor;
   border-radius: 50%;
   content: "";
-  height: 6px;
+  height: var(--marker-size);
   left: 50%;
   max-width: 100%;
   position: absolute;
-  top: calc(var(--rail-top) - 3px);
+  top: calc(var(--rail-top) - var(--marker-size) / 2);
   transform: translateX(-50%);
-  width: 6px;
+  width: var(--marker-size);
   z-index: 2;
 }
 .experience-milestone time {
@@ -64,6 +65,13 @@
   white-space: nowrap;
   z-index: 1;
 }
+.experience-milestone-current {
+  --marker-size: 10px;
+  color: #0055f0;
+  font-size: 16px;
+  font-weight: 700;
+}
 @media (max-width: 780px) {
   .experience-milestones { font-size: 12px; }
+  .experience-milestone-current { font-size: 14px; }
 }

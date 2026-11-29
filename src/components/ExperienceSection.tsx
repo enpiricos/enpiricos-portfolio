@@ -17,6 +17,8 @@ export type Experience = {
 };
 
 function ExperienceMilestones({ periods }: { periods: ExperienceMilestone[] }) {
+  // Group admission years only for display; keep the normalized periods intact.
+  const years = Array.from(new Set(periods.map(period => period.start_year))).sort((a, b) => a - b);
   const rail = useRef<HTMLOListElement>(null);
   const [lanes, setLanes] = useState(1);
 
@@ -26,30 +28,33 @@ function ExperienceMilestones({ periods }: { periods: ExperienceMilestone[] }) {
     function measure() {
       const style = getComputedStyle(element!);
       const width = element!.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      // Four monospace digits, label padding and a gap between adjacent labels.
-      const labelSpace = parseFloat(style.fontSize) * 2.4 + 12;
-      const next = Math.max(1, Math.min(periods.length, Math.ceil(labelSpace * periods.length / Math.max(1, width))));
+      // Include the larger, bold latest year and the padding of every label.
+      const labelSpace = Math.max(...Array.from(element!.querySelectorAll("time"), label => label.getBoundingClientRect().width)) + 4;
+      const next = Math.max(1, Math.min(years.length, Math.ceil(labelSpace * years.length / Math.max(1, width))));
       setLanes(previous => previous === next ? previous : next);
     }
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
+    element.querySelectorAll("time").forEach(label => observer.observe(label));
     return () => observer.disconnect();
-  }, [periods.length]);
+  }, [years.length]);
 
   const above = lanes === 1 ? 0 : Math.ceil(lanes / 2);
   const below = lanes === 1 ? 1 : Math.floor(lanes / 2);
   return <div className="experience-milestones-wrap">
     <ol ref={rail} className="experience-milestones" role="list" aria-label="Anos de admissão"
-      style={{ "--milestone-count": periods.length, "--rail-top": `${above * 28 + 12}px`, "--rail-height": `${(above + below) * 28 + 24}px` } as CSSProperties}>
-      {periods.map((period, index) => {
+      style={{ "--milestone-count": years.length, "--rail-top": `${above * 28 + 12}px`, "--rail-height": `${(above + below) * 28 + 24}px` } as CSSProperties}>
+      {years.map((year, index) => {
         const lane = index % lanes;
         const depth = lanes === 1 ? 1 : Math.floor(lane / 2) + 1;
         const direction = lanes === 1 || lane % 2 === 1 ? 1 : -1;
         const offset = direction * depth * 28;
-        return <li className="experience-milestone" key={`${period.start_year}-${index}`}
+        const current = index === years.length - 1;
+        return <li className={`experience-milestone${current ? " experience-milestone-current" : ""}`} key={year}
+          aria-current={current ? "step" : undefined}
           style={{ "--label-offset": `${offset}px`, "--stem-offset": `${Math.min(0, offset)}px`, "--stem-height": `${Math.abs(offset)}px` } as CSSProperties}>
-          <time dateTime={String(period.start_year).padStart(4, "0")}>{period.start_year}</time>
+          <time dateTime={String(year).padStart(4, "0")}>{year}</time>
         </li>;
       })}
     </ol>

@@ -9,7 +9,6 @@ import {
 import {
   ArrowDownRight,
   ArrowUpRight,
-  AtSign,
   Menu,
   X,
 } from "lucide-react";
@@ -32,6 +31,7 @@ import { OrderedSections } from "./components/OrderedSections";
 import { ClientsSection, type Client } from "./components/ClientsSection";
 import { ExperienceSection, type Experience } from "./components/ExperienceSection";
 import { ProcessSection } from "./components/ProcessSection";
+import { ContactBrief } from "./components/ContactBrief";
 import { orderProjects, type SiteOrder } from "./lib/siteOrder";
 import { experienceInterval } from "./lib/experienceDuration";
 import { shuffleItems } from "./lib/shuffle";
@@ -45,7 +45,6 @@ type Profile = {
   full_name: string;
   role: string;
   bio: string;
-  contact_email: string;
   phone: string;
   github_url: string;
   linkedin_url: string;
@@ -195,7 +194,6 @@ const fallbackProfile: Profile = {
   full_name: "Eliseu Rodrigues Guimarães Costa",
   role: "Engenheiro de software",
   bio: "",
-  contact_email: "",
   phone: "",
   github_url: "https://github.com/enpiricos",
   linkedin_url: "",
@@ -266,7 +264,7 @@ function App({ projectLayout, order, editor }: { projectLayout: ProjectLayout; o
       supabase
         .from("developer_profile")
         .select(
-          "full_name, role, bio, contact_email, phone, avatar_url, github_url, linkedin_url, instagram_url",
+          "full_name, role, bio, phone, avatar_url, github_url, linkedin_url, instagram_url",
         )
         .eq("id", "main")
         .maybeSingle(),
@@ -341,11 +339,6 @@ function App({ projectLayout, order, editor }: { projectLayout: ProjectLayout; o
       href: profile.instagram_url,
       label: "Instagram",
       icon: <FontAwesomeIcon icon={faInstagram} />,
-    },
-    profile.contact_email && {
-      href: `mailto:${profile.contact_email}`,
-      label: "E-mail",
-      icon: <AtSign size={26} />,
     },
   ].filter(Boolean) as { href: string; label: string; icon: React.ReactNode }[];
   const state =
@@ -475,25 +468,20 @@ function App({ projectLayout, order, editor }: { projectLayout: ProjectLayout; o
         <ProcessSection id="processo" title={profile.process_title} text={profile.process_text} steps={processSteps} />
         <section id="contato" className="contact page-section">
           <div className="contact-content">
-            <img
-              src="/brand/enpiricos-logo-branca.svg"
-              alt="enpiricos"
-              className="contact-logo"
-            />
-            <h2>{profile.contact_title}</h2>
-            <p className="contact-copy">{profile.contact_text}</p>
-            <div className="contact-details">
-              {company.cnpj && <span>CNPJ {company.cnpj}</span>}
-              {state && <span>De {state} para o mundo!</span>}
+            <div className="contact-intro">
+              <img
+                src="/brand/enpiricos-logo-branca.svg"
+                alt="enpiricos"
+                className="contact-logo"
+              />
+              <h2>{profile.contact_title}</h2>
+              <p className="contact-copy">{profile.contact_text}</p>
+              <div className="contact-details">
+                {company.cnpj && <span>CNPJ {company.cnpj}</span>}
+                {state && <span>De {state} para o mundo!</span>}
+              </div>
             </div>
-            {profile.contact_email && (
-              <a
-                className="contact-email"
-                href={`mailto:${profile.contact_email}`}
-              >
-                {profile.contact_email} <ArrowUpRight size={21} />
-              </a>
-            )}
+            <ContactBrief phone={profile.phone ?? ""} />
           </div>
         </section>
         </OrderedSections>

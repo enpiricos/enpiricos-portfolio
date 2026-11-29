@@ -28,6 +28,8 @@ test('validador do contrato mantém anos válidos, deduplica registros completos
     { start_year: currentYear, end_year: currentYear, is_current: true, summary: '' },
   ]);
   expect(input).toEqual(before);
+  const sameStart = [period, { ...period, end_year: currentYear, is_current: true, summary: 'Outra admissão.' }];
+  expect(resolveExperienceMilestones(sameStart)).toEqual(sameStart);
   const invalid = [null, undefined, false, '2020', 2020, [], {}, [period],
     { ...period, start_year: '2020' }, { ...period, end_year: '2021' },
     { ...period, is_current: 'false' }, { ...period, is_current: 0 },
@@ -75,14 +77,15 @@ for (const width of [375, 1440]) {
 
 for (const count of [11, 20, 40]) {
   for (const width of [320, 375, 768, 1440, 1920]) {
-    test(`${count} admissões preservam todos os anos legíveis no mesmo trilho em ${width}px`, async ({ page, mock }, testInfo) => {
+    test(`${count} anos únicos ficam legíveis no mesmo trilho com destaque só no último em ${width}px`, async ({ page, mock }, testInfo) => {
       await page.setViewportSize({ width, height: 950 });
       mock.tables.experiences = [privateExperience];
       const periods = Array.from({ length: count }, (_, i) => ({
-        start_year: 1980 + Math.floor(i / 2), end_year: currentYear, is_current: false,
+        start_year: 1980 + i, end_year: currentYear, is_current: false,
         summary: `Texto privado de teste ${i + 1}: <b>literal</b> ${'😀'.repeat(230)}`,
       }));
-      await page.route(periodsRpc, route => route.fulfill({ json: [...periods].reverse() }));
+      const repeated = periods.map(p => ({ ...p, end_year: currentYear - 1, summary: `Outra admissão: ${p.summary}` }));
+      await page.route(periodsRpc, route => route.fulfill({ json: [...periods, ...repeated].reverse() }));
       await publicReady(page);
       const section = page.locator('#experiencias');
       const rail = section.getByRole('list', { name: 'Anos de admissão' });
@@ -92,6 +95,10 @@ for (const count of [11, 20, 40]) {
       await expect(years).toHaveText(periods.map(p => String(p.start_year)));
       await expect(rail).toHaveJSProperty('tagName', 'OL');
       await expect(rail.locator(':scope > li > time')).toHaveCount(count);
+      await expect(rail.locator('[aria-current]')).toHaveCount(1);
+      await expect(items.last()).toHaveAttribute('aria-current', 'step');
+      await expect(rail.locator('.experience-milestone-current')).toHaveCount(1);
+      await expect(items.last()).toHaveClass(/experience-milestone-current/);
       await expect(section.locator('button, select, input, [tabindex], [role="tablist"], [role="tabpanel"], .experience-milestone-summary, .experience-entry, .section-kicker')).toHaveCount(0);
       await expect(section.locator('.experience-highlight')).toBeVisible();
       await expect(rail).not.toContainText(/Texto privado|literal|Atual|Marco|Selecionar/);
@@ -104,7 +111,7 @@ for (const count of [11, 20, 40]) {
         return {
           left: bounds.left, right: bounds.right, top: bounds.top, bottom: bounds.bottom,
           contentLeft: content.left, contentRight: content.right,
-          line: { content: line.content, height: line.height, y: bounds.y + parseFloat(line.top) + 1,
+          line: { content: line.content, height: line.height, color: line.backgroundColor, y: bounds.y + parseFloat(line.top) + 1,
             left: bounds.x + parseFloat(line.left), right: bounds.right - parseFloat(line.right) },
           points: Array.from(el.children, item => {
             const box = item.getBoundingClientRect();
@@ -119,10 +126,12 @@ for (const count of [11, 20, 40]) {
               x: box.x, right: box.right, centerX: box.x + box.width / 2,
               markerY: box.y + parseFloat(marker.top) + parseFloat(marker.height) / 2,
               markerWidth: parseFloat(marker.width), slotWidth: box.width,
+              markerHeight: parseFloat(marker.height), markerColor: marker.backgroundColor,
               label: { left: labelBox.left, right: labelBox.right, top: labelBox.top, bottom: labelBox.bottom },
               textFits: text.left >= labelBox.left - 0.5 && text.right <= labelBox.right + 0.5
                 && text.top >= labelBox.top - 0.5 && text.bottom <= labelBox.bottom + 0.5,
-              font: parseFloat(style.fontSize), whiteSpace: style.whiteSpace,
+              font: parseFloat(style.fontSize), weight: style.fontWeight, color: style.color, whiteSpace: style.whiteSpace,
+              current: item.getAttribute('aria-current'),
               unclipped: style.display !== 'none' && style.visibility === 'visible'
                 && style.overflowX === 'visible' && style.overflowY === 'visible'
                 && style.textOverflow !== 'ellipsis' && style.webkitLineClamp === 'none'
@@ -139,13 +148,19 @@ for (const count of [11, 20, 40]) {
       expect(layout.fits).toBe(true);
       expect(layout.left).toBeGreaterThanOrEqual(layout.contentLeft - 1);
       expect(layout.right).toBeLessThanOrEqual(layout.contentRight + 1);
-      expect(layout.line).toMatchObject({ content: '""', height: '2px' });
+      expect(layout.line).toMatchObject({ content: '""', height: '2px', color: 'rgb(212, 212, 212)' });
       expect(layout.line.left).toBeCloseTo(layout.points[0].centerX, 1);
       expect(layout.line.right).toBeCloseTo(layout.points[count - 1].centerX, 1);
       for (let i = 0; i < count; i++) {
         const point = layout.points[i];
         expect(point.unclipped && point.textFits).toBe(true);
-        expect(point.font).toBe(width <= 780 ? 12 : 14);
+        const latest = i === count - 1;
+        expect(point.font).toBe(latest ? (width <= 780 ? 14 : 16) : (width <= 780 ? 12 : 13));
+        expect(point.weight).toBe(latest ? '700' : '500');
+        expect(point.color).toBe(latest ? 'rgb(0, 85, 240)' : 'rgb(82, 82, 82)');
+        expect(point.markerColor).toBe(point.color);
+        expect(point.markerHeight).toBe(latest ? 10 : 6);
+        expect(point.current).toBe(latest ? 'step' : null);
         expect(point.whiteSpace).toBe('nowrap');
         expect(point.markerY).toBeCloseTo(layout.line.y, 1);
         expect(point.markerWidth).toBeGreaterThan(0);
@@ -172,17 +187,50 @@ for (const count of [11, 20, 40]) {
 }
 
 for (const width of [375, 1440]) {
-  test(`11 admissões no mesmo ano continuam sendo 11 entradas em ${width}px`, async ({ page, mock }) => {
+  test(`11 admissões no mesmo ano viram um único ano destacado só na apresentação em ${width}px`, async ({ page, mock }) => {
     await page.setViewportSize({ width, height: 950 });
     mock.tables.experiences = [privateExperience];
-    await page.route(periodsRpc, route => route.fulfill({ json: Array.from({ length: 11 }, (_, i) => ({
+    const periods = Array.from({ length: 11 }, (_, i) => ({
       start_year: 2020, end_year: 2021, is_current: false, summary: `Descrição de teste ${i}.`,
-    })) }));
+    }));
+    const normalized = resolveExperienceMilestones(periods);
+    expect(normalized).toHaveLength(11);
+    expect(normalized).toEqual(expect.arrayContaining(periods));
+    await page.route(periodsRpc, route => route.fulfill({ json: periods }));
     await publicReady(page);
     const rail = page.getByRole('list', { name: 'Anos de admissão' });
-    await expect(rail.getByRole('listitem')).toHaveCount(11);
-    await expect(rail.locator('time')).toHaveText(Array(11).fill('2020'));
+    await expect(rail.getByRole('listitem')).toHaveCount(1);
+    await expect(rail.locator('time')).toHaveText('2020');
+    await expect(rail.locator('[aria-current="step"] time')).toHaveAttribute('datetime', '2020');
+    await expect(rail.locator('.experience-milestone-current')).toHaveCount(1);
     await expect(rail).not.toContainText(/2021|Descrição/);
+    const days = Math.round((Date.parse(privateExperience.end_date) - Date.parse(privateExperience.start_date)) / 86400000) + 1;
+    await expect(page.locator('#experiencias .experience-highlight strong')).toHaveText(`${formatExperienceDuration(days).label} de experiência`);
+  });
+}
+
+for (const width of [375, 1440]) {
+  test(`último ano recebido é o atual da trajetória sem inventar admissão no ano calendário em ${width}px`, async ({ page, mock }, testInfo) => {
+    await page.setViewportSize({ width, height: 950 });
+    mock.tables.experiences = [privateExperience];
+    const latest = currentYear - 2;
+    const earlier = latest - 3;
+    const periods = [
+      { start_year: latest, end_year: latest, is_current: false, summary: 'Mais recente.' },
+      { start_year: earlier, end_year: currentYear, is_current: true, summary: 'Ativa desde antes.' },
+      { start_year: earlier, end_year: earlier + 1, is_current: false, summary: 'Outra admissão.' },
+    ];
+    await page.route(periodsRpc, route => route.fulfill({ json: periods }));
+    await publicReady(page);
+    const rail = page.getByRole('list', { name: 'Anos de admissão' });
+    await expect(rail.locator('time')).toHaveText([String(earlier), String(latest)]);
+    await expect(rail.locator('[aria-current]')).toHaveCount(1);
+    await expect(rail.locator('.experience-milestone-current[aria-current="step"] time')).toHaveAttribute('datetime', String(latest));
+    await expect(rail.getByRole('listitem').first()).not.toHaveAttribute('aria-current');
+    await expect(rail).not.toContainText(String(currentYear));
+    await expect(rail).not.toContainText(/Atual|Marco|Selecionar|Mais recente|Ativa desde/);
+    await expect(rail.locator('button, select, [tabindex]')).toHaveCount(0);
+    await page.locator('#experiencias').screenshot({ path: testInfo.outputPath(`admission-years-latest-${width}.png`), animations: 'disabled' });
   });
 }
 
@@ -214,25 +262,29 @@ test('admissão única exibe só o ano inicial sem resumo, término ou controles
   const rail = section.getByRole('list', { name: 'Anos de admissão' });
   await expect(rail.getByRole('listitem')).toHaveCount(1);
   await expect(rail.locator('time')).toHaveText('2020');
+  await expect(rail.locator('[aria-current="step"] time')).toHaveAttribute('datetime', '2020');
   await expect(rail).not.toContainText(/2021|Resumo|Atual|Marco/);
   await expect(rail.locator('button, select, [tabindex]')).toHaveCount(0);
 });
 
 for (const width of [320, 375, 768, 1440, 1920]) {
-  test(`publicadas preservam timeline vertical com títulos longos, resumo, teclado e total em ${width}px`, async ({ page, mock }) => {
+  test(`publicadas no mesmo ano preservam timeline vertical com títulos longos, resumo, teclado e total em ${width}px`, async ({ page, mock }) => {
     await page.setViewportSize({ width, height: 950 });
     const description = 'Descrição publicada segura <b>literal</b>. '.repeat(12);
     const role = 'TítuloDeTesteSemEspaços'.repeat(12);
     const company = 'Empresa de teste com nome extenso. '.repeat(10);
     mock.tables.experiences = [privateExperience,
       { ...privateExperience, id: 'public-a', company, role, description, start_date: '2023-01-01', end_date: '2023-01-10', is_published: true },
-      { ...privateExperience, id: 'public-b', company: 'Empresa recente', role: 'Desenvolvimento', description: 'Descrição breve.', start_date: '2024-01-01', end_date: '2024-01-10', is_published: true },
+      { ...privateExperience, id: 'public-b', company: 'Empresa recente', role: 'Desenvolvimento', description: 'Descrição breve.', start_date: '2023-06-01', end_date: '2023-06-10', is_published: true },
     ];
     // Even an unexpected milestone response must not mix private periods into published details.
     await page.route(periodsRpc, route => route.fulfill({ json: [period] }));
     await publicReady(page);
     const section = page.locator('#experiencias');
     await expect(section.locator('.experience-entry h3')).toHaveText(['Desenvolvimento', role]);
+    expect(await section.locator('.experience-dates time').evaluateAll(nodes => nodes.map(node => node.getAttribute('datetime')))).toEqual([
+      '2023-06-01', '2023-06-10', '2023-01-01', '2023-01-10',
+    ]);
     await expect(section.locator('.experience-company').nth(1)).toHaveText(company);
     await expect(section.locator('.experience-milestones-wrap')).toHaveCount(0);
     await expect(section).not.toContainText('confidencial');
