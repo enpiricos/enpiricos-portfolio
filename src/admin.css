@@ -228,6 +228,36 @@ button:disabled {
 .project-admin-list {
   margin-top: 24px;
 }
+.knowledge-list-filters {
+  align-items: end;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, .7fr) auto;
+  margin-top: 20px;
+}
+.knowledge-list-filters label { display: grid; gap: 8px; min-width: 0; font-size: 14px; }
+.knowledge-list-filters label > span { display: flex; align-items: center; gap: 8px; }
+.knowledge-list-filters label svg { flex: none; color: #536278; }
+.knowledge-list-filters input,
+.knowledge-list-filters select {
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  box-sizing: border-box;
+  color: #171717;
+  font: inherit;
+  min-height: 44px;
+  min-width: 0;
+  padding: 10px 12px;
+  width: 100%;
+}
+.knowledge-list-filters input:focus-visible,
+.knowledge-list-filters select:focus-visible { outline: 3px solid #89b1ff; outline-offset: 2px; }
+.knowledge-list-count { margin-bottom: 0; }
+@media (max-width: 900px) {
+  .knowledge-list-filters { grid-template-columns: minmax(0, 1fr); }
+  .knowledge-list-filters button { justify-self: start; }
+}
 .project-admin-item {
   display: flex;
   align-items: center;

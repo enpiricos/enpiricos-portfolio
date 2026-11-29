@@ -162,14 +162,14 @@ function ToolsMarquee({ tools }: { tools: Tool[] }) {
                   const name = tool.name?.trim();
                   const iconName =
                     tool.icon_name?.trim() || tool.icon?.trim() || name;
+                  const label = name || iconName || tool.category || "Conhecimento";
                   return (
                     <div
                       className="tool-item"
                       role="listitem"
                       key={tool.id}
-                      aria-label={
-                        name || iconName || tool.category || "Conhecimento"
-                      }
+                      aria-label={label}
+                      title={label}
                     >
                       <span className="tool-icon" aria-hidden="true">
                         <TechnologyIcon
@@ -178,7 +178,6 @@ function ToolsMarquee({ tools }: { tools: Tool[] }) {
                           label={name || iconName}
                         />
                       </span>
-                      {name && <span className="tool-name">{name}</span>}
                     </div>
                   );
                 })}

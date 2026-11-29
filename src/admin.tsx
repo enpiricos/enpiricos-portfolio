@@ -95,6 +95,9 @@ type Tool = {
   sort_order: number;
   is_published: boolean;
 };
+const knowledgeTypeValue = (category?: string | null) => `type:${(category || "").trim()
+  .normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR").replace(/\s+/gu, " ")}`;
+
 type KnowledgeEditorRequest = (
   | { kind: "projects"; item?: Project }
   | { kind: "tools"; item?: Tool }
@@ -682,6 +685,24 @@ export default function AdminApp() {
   const locked = useRef(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [tools, setTools] = useState<Tool[]>([]);
+  const [knowledgeSearch, setKnowledgeSearch] = useState("");
+  const [knowledgeType, setKnowledgeType] = useState("");
+  const knowledgeTypes = useMemo(() => {
+    const categories = new Map<string, string>();
+    for (const tool of tools) {
+      const value = knowledgeTypeValue(tool.category);
+      if (!categories.has(value)) categories.set(value, tool.category?.trim() || "Sem categoria");
+    }
+    return [...categories].sort((left, right) => left[1].localeCompare(right[1], "pt-BR"));
+  }, [tools]);
+  const visibleTools = useMemo(() => tools.filter(tool =>
+    (!knowledgeType || knowledgeTypeValue(tool.category) === knowledgeType)
+    && (!knowledgeSearch.trim() || [tool.name, tool.icon_name, tool.icon, tool.category]
+      .some(value => value && technologyMatchesQuery(value, knowledgeSearch))),
+  ), [tools, knowledgeSearch, knowledgeType]);
+  useEffect(() => {
+    if (knowledgeType && !knowledgeTypes.some(([value]) => value === knowledgeType)) setKnowledgeType("");
+  }, [knowledgeType, knowledgeTypes]);
   const [company, setCompany] = useState(emptyCompany);
   const [developer, setDeveloper] = useState(emptyDeveloper);
   const [content, setContent] = useState(emptyContent);
@@ -1483,7 +1504,23 @@ export default function AdminApp() {
                   listagem, a alteração é salva imediatamente.
                 </p>
                 {tab === "projects" && <p className="panel-description">Arraste pela alça para ordenar. A nova ordem é salva ao soltar; também funciona pelo teclado.</p>}
-                <AdminItemCollection items={tab === "projects" ? displayedProjects : tools} sortable={tab === "projects"}
+                {tab === "tools" && <>
+                  <div className="knowledge-list-filters">
+                    <label><span><Search size={18} aria-hidden="true" />Buscar conhecimentos</span>
+                      <input type="search" placeholder="Nome, ícone ou categoria…" value={knowledgeSearch}
+                        onChange={event => setKnowledgeSearch(event.target.value)} />
+                    </label>
+                    <label><span><Tag size={18} aria-hidden="true" />Tipo de conhecimento</span>
+                      <select value={knowledgeType} onChange={event => setKnowledgeType(event.target.value)}>
+                        <option value="">Todos os tipos</option>
+                        {knowledgeTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                      </select>
+                    </label>
+                    <button type="button" className="admin-secondary" onClick={() => { setKnowledgeSearch(""); setKnowledgeType(""); }}>Limpar filtros</button>
+                  </div>
+                  <p className="panel-description knowledge-list-count" role="status">{visibleTools.length} de {tools.length} conhecimento(s)</p>
+                </>}
+                <AdminItemCollection items={tab === "projects" ? displayedProjects : visibleTools} sortable={tab === "projects"}
                   disabled={busy || !orderAvailable} onReorder={items => saveSiteOrder({ projects_order: items.map(item => item.id) })}>
                   {(item, handle) => (
                     <div className="project-admin-item" key={item.id}>
@@ -1584,6 +1621,9 @@ export default function AdminApp() {
                     </div>
                   )}
                 </AdminItemCollection>
+                  {tab === "tools" && tools.length > 0 && visibleTools.length === 0 && (
+                    <p className="empty-state">Nenhum conhecimento encontrado. Ajuste a busca ou o tipo selecionado.</p>
+                  )}
                   {!(tab === "projects" ? projects : tools).length && (
                     <p className="empty-state">
                       Nenhum item cadastrado. Use o botão + para adicionar.

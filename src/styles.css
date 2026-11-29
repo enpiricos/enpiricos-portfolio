@@ -8,6 +8,7 @@
 .brand-line { align-items: center; background: #171717; color: #fff; display: flex; font: 11px 'DM Mono', monospace; gap: 22px; letter-spacing: .09em; padding: 19px max(38px, calc((100% - 1244px) / 2)); text-transform: uppercase; }.brand-line .line { background: #4b4b4b; flex: 1; height: 1px; }.brand-dot { color: #0055f0; font-size: 17px; }
 .tools-marquee { background:#fff; border-block:1px solid #e5e5e5; overflow:hidden; padding:18px 0; }
 .tools-track { animation:tools-slide var(--tools-duration, 28s) linear infinite; display:flex; width:max-content; will-change:transform; }
+.tools-marquee:hover .tools-track, .tools-marquee:focus-within .tools-track { animation-play-state:paused; }
 .tools-group,.tools-sequence { display:flex; flex:none; }
 .tools-sequence { align-items:center; gap:34px; padding-right:34px; }
 .tool-item { align-items:center; color:#656565; display:flex; flex:none; gap:12px; font:11px 'DM Mono',monospace; text-transform:uppercase; white-space:nowrap; }

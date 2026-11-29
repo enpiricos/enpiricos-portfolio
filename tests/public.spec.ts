@@ -72,10 +72,9 @@ for (const variant of ['single-icon', 'long-name'] as const) {
       const item = region.getByRole('listitem');
       await expect(item).toHaveCount(1);
       await expect(item.locator('svg path')).toHaveAttribute('d', siVite.path);
-      if (variant === 'long-name') {
-        await expect(item.locator('.tool-name')).toHaveText(name.trim());
-        expect(await item.evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(width);
-      } else await expect(item.locator('.tool-name')).toHaveCount(0);
+      await expect(item.locator('.tool-name')).toHaveCount(0);
+      await expect(item).toHaveAttribute('title', name.trim() || 'Vite');
+      expect(await item.evaluate(el => el.getBoundingClientRect().width)).toBeLessThanOrEqual(40);
       const samples = await region.evaluate(viewport => {
         const track = viewport.querySelector<HTMLElement>('.tools-track')!;
         const animation = track.getAnimations()[0];

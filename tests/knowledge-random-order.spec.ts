@@ -28,14 +28,15 @@ test('site usa a ordem aleatória sem alterar metades, resize, menu ou publicaç
   // the live component actually shuffles, without probabilistic assertions.
   await page.addInitScript(() => { Math.random = () => 0; });
   await publicReady(page);
-  const sequence = page.locator('.tools-sequence').first().locator('.tool-name');
+  const sequence = page.locator('.tools-sequence').first().locator('.tool-item');
+  const labels = () => sequence.evaluateAll(items => items.map(item => item.getAttribute('aria-label')));
   const expected = [...names.slice(1), names[0]];
-  await expect(sequence).toHaveText(expected);
+  await expect.poll(labels).toEqual(expected);
   for (const width of [375, 768, 1440, 2560, 375]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(sequence).toHaveText(expected);
+    await expect.poll(labels).toEqual(expected);
     const copies = await page.locator('.tools-sequence').evaluateAll(elements => elements.map(element =>
-      [...element.querySelectorAll('.tool-name')].map(name => name.textContent)));
+      [...element.querySelectorAll('.tool-item')].map(item => item.getAttribute('aria-label'))));
     expect(copies.length).toBeGreaterThanOrEqual(2);
     for (const copy of copies) expect(copy).toEqual(expected);
     await expect.poll(() => page.locator('.tools-group').evaluateAll(elements => elements.every(element =>
@@ -43,10 +44,10 @@ test('site usa a ordem aleatória sem alterar metades, resize, menu ou publicaç
   }
   const menu = page.getByRole('button', { name: 'Abrir menu', exact: true });
   await menu.click();
-  await expect(sequence).toHaveText(expected);
+  await expect.poll(labels).toEqual(expected);
   await menu.click();
-  await expect(sequence).toHaveText(expected);
-  await expect(page.locator('.tools-marquee')).not.toContainText('Oculto');
+  await expect.poll(labels).toEqual(expected);
+  await expect(page.locator('.tools-marquee [aria-label="Oculto"]')).toHaveCount(0);
   expect(mock.calls.filter(call => call.path === '/rest/v1/tools' && call.method !== 'GET')).toEqual([]);
 });
 
@@ -55,10 +56,10 @@ test('novo carregamento consulta os conhecimentos novamente, sem perder nenhum',
   const names = ['React', 'Vite', 'Git'];
   mock.tables.tools = names.map((name, index) => ({ ...template, id: `tool-${index}`, name, icon_name: name }));
   await publicReady(page);
-  await expect(page.locator('.tools-sequence').first().locator('.tool-name')).toHaveCount(names.length);
+  await expect(page.locator('.tools-sequence').first().locator('.tool-item')).toHaveCount(names.length);
   const before = mock.calls.filter(call => call.path === '/rest/v1/tools').length;
   await page.reload();
-  await expect(page.locator('.tools-sequence').first().locator('.tool-name')).toHaveCount(names.length);
-  expect((await page.locator('.tools-sequence').first().locator('.tool-name').allTextContents()).sort()).toEqual([...names].sort());
+  await expect(page.locator('.tools-sequence').first().locator('.tool-item')).toHaveCount(names.length);
+  expect((await page.locator('.tools-sequence').first().locator('.tool-item').evaluateAll(items => items.map(item => item.getAttribute('aria-label')))).sort()).toEqual([...names].sort());
   expect(mock.calls.filter(call => call.path === '/rest/v1/tools')).toHaveLength(before + 1);
 });
